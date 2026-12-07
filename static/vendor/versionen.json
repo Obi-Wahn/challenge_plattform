@@ -35,7 +35,7 @@
     {
       "name": "scratchblocks",
       "npm": "scratchblocks",
-      "version": "3.7.1",
+      "version": "3.7.2",
       "lizenz": "MIT",
       "_hinweis": "Zeichnet die Skripte einer Scratch-Abgabe auf der Bewertungsseite. translations.js bringt die deutschen Blocktexte mit.",
       "dateien": {
