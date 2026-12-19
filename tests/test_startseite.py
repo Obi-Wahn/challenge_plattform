@@ -158,6 +158,75 @@ class TestSeitenaufbau:
         assert "beitritt-adresse" in html
 
 
+class TestAdresseAufDerRangliste:
+    """Neben dem Titel der Rangliste steht klein die Adresse der Startseite.
+
+    Für Teams, die später dazukommen oder die Seite geschlossen haben - die
+    Rangliste hängt den ganzen Tag am großen Bildschirm.
+    """
+
+    @staticmethod
+    def adresse(html):
+        import re
+        treffer = re.search(r'class="ranglisten-adresse-text">([^<]+)<', html)
+        assert treffer, "Adresse steht nicht auf der Rangliste"
+        return treffer.group(1)
+
+    def test_dieselbe_adresse_wie_auf_der_startseite(self, client, make_challenge):
+        make_challenge()
+
+        import re
+        start = client.get("/").get_data(as_text=True)
+        auf_der_startseite = re.search(
+            r'class="beitritt-adresse[^"]*"[^>]*>([^<]+)<', start).group(1)
+
+        assert self.adresse(client.get("/scoreboard").get_data(as_text=True)) == \
+            auf_der_startseite
+
+    def test_mit_http_ohne_schraegstrich(self, client, make_challenge):
+        make_challenge()
+        angezeigt = self.adresse(client.get("/scoreboard").get_data(as_text=True))
+
+        assert angezeigt.startswith("http://")
+        assert not angezeigt.endswith("/")
+
+    def test_vom_server_aus_steht_die_netzwerkadresse_da(
+            self, client, make_challenge, monkeypatch):
+        """Am großen Bildschirm am Server selbst stünde sonst localhost."""
+        from plattform import network
+
+        monkeypatch.setattr(network, "get_local_ip", lambda: "192.168.1.50")
+        make_challenge()
+
+        html = client.get("/scoreboard", base_url="http://localhost:8000").get_data(
+            as_text=True)
+
+        assert self.adresse(html) == "http://192.168.1.50:8000"
+
+    def test_sie_steht_neben_dem_titel(self, client, make_challenge):
+        make_challenge()
+        html = client.get("/scoreboard").get_data(as_text=True)
+
+        kopf = html[html.index('class="ranglisten-kopf'):]
+        assert kopf.index("Rangliste</h1>") < kopf.index("Zum Mitmachen:") \
+            < kopf.index("ranglisten-adresse-text") < kopf.index("</div>")
+
+    def test_ohne_wettbewerb_steht_sie_auch_da(self, client, database):
+        assert self.adresse(client.get("/scoreboard").get_data(as_text=True)) \
+            .startswith("http://")
+
+    def test_sie_bricht_nie_um(self):
+        """Ein Umbruch in der Portnummer lädt zum Abtippen von "800" ein."""
+        from pathlib import Path
+
+        css = (Path(__file__).resolve().parent.parent / "static" / "style.css").read_text(
+            encoding="utf-8")
+        regel = css[css.index(".ranglisten-adresse-text {"):]
+        regel = regel[:regel.index("}")]
+
+        assert "white-space: nowrap" in regel
+
+
 class TestOhneScrollen:
     """Ab lg passt die Startseite auf den Bildschirm (style.css)."""
 
