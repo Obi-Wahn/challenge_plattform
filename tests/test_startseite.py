@@ -45,26 +45,25 @@ class TestBeitrittsAdresse:
 
 
 class TestAbtippAdresse:
-    """Über dem QR-Code steht die Adresse ohne http:// und Schrägstrich.
+    """Über dem QR-Code steht die Adresse mit http://, ohne Schrägstrich.
 
-    Beides ergänzt der Browser, und ohne die acht Zeichen passt die Adresse
-    in doppelter Größe auf dieselbe Zeile.
+    So steht sie auch im Startfenster unter „Für die Teams“.
     """
 
-    def test_http_und_schraegstrich_fallen_weg(self):
-        assert abtipp_adresse("http://10.100.4.17:8000/") == "10.100.4.17:8000"
+    def test_http_bleibt_der_schraegstrich_faellt_weg(self):
+        assert abtipp_adresse("http://10.100.4.17:8000/") == "http://10.100.4.17:8000"
 
     def test_ohne_port_bleibt_die_ip(self):
-        assert abtipp_adresse("http://192.168.1.50/") == "192.168.1.50"
+        assert abtipp_adresse("http://192.168.1.50/") == "http://192.168.1.50"
 
-    def test_https_bleibt_vollstaendig(self):
-        """Ohne Vorsilbe versuchte der Browser womöglich http."""
+    def test_https_bleibt_stehen(self):
         assert abtipp_adresse("https://schule.example:8443/") == \
-            "https://schule.example:8443/"
+            "https://schule.example:8443"
 
     def test_ein_unterordner_bleibt_stehen(self):
         """Läuft die Anwendung hinter einem Pfad, gehört er zur Adresse."""
-        assert abtipp_adresse("http://10.0.0.7/wettbewerb/") == "10.0.0.7/wettbewerb/"
+        assert abtipp_adresse("http://10.0.0.7/wettbewerb/") == \
+            "http://10.0.0.7/wettbewerb/"
 
 
 class TestSeitenaufbau:
@@ -118,8 +117,8 @@ class TestSeitenaufbau:
             self, flask_app, make_challenge, monkeypatch):
         """Beide müssen dieselbe Adresse meinen.
 
-        Der QR-Code trägt sie vollständig, angezeigt wird sie ohne http://
-        und Schrägstrich - siehe TestAbtippAdresse.
+        Der QR-Code trägt sie vollständig, angezeigt wird sie mit http://,
+        aber ohne Schrägstrich - siehe TestAbtippAdresse.
         """
         from blueprints.public import generate_qr_code
 
@@ -130,10 +129,11 @@ class TestSeitenaufbau:
         treffer = re.search(r'class="beitritt-adresse[^"]*"[^>]*>([^<]+)<', html)
         assert treffer, "Adresse steht nicht auf der Seite"
         angezeigt = treffer.group(1).strip()
-        assert "://" not in angezeigt
+        assert angezeigt.startswith("http://")
+        assert not angezeigt.endswith("/")
 
         # Denselben Code noch einmal erzeugen und die Bilder vergleichen
-        erwartet = generate_qr_code(f"http://{angezeigt}/")
+        erwartet = generate_qr_code(f"{angezeigt}/")
 
         assert erwartet in html, "QR-Code zeigt eine andere Adresse als der Text"
 

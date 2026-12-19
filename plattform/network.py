@@ -138,16 +138,14 @@ def join_url(host_url):
 def abtipp_adresse(url):
     """Die Beitrittsadresse so, wie sie groß über dem QR-Code steht.
 
-    Ohne "http://" und ohne den Schrägstrich am Ende: Beides ergänzt der
-    Browser beim Eintippen selbst, und mit acht Zeichen weniger passt die
-    Adresse in doppelter Größe auf dieselbe Zeile. Der QR-Code behält die
-    vollständige Adresse. Https bleibt stehen - ohne die Vorsilbe versuchte
-    der Browser womöglich http -, ebenso ein Pfad, falls die Anwendung
-    hinter einem Unterordner läuft.
+    Mit "http://" davor, aber ohne den Schrägstrich am Ende - genauso wie im
+    Startfenster unter "Für die Teams". Ein Pfad bleibt stehen, falls die
+    Anwendung hinter einem Unterordner läuft. Der QR-Code trägt die Adresse
+    aus join_url() unverändert. Die Schrift passt sich der Länge an
+    (--zeichen in index.html), die Adresse bleibt auf einer Zeile.
     """
     teile = urlsplit(url)
-    if teile.scheme != "http":
+    if teile.path not in ("", "/"):
         return url
 
-    pfad = "" if teile.path in ("", "/") else teile.path
-    return teile.netloc + pfad
+    return f"{teile.scheme}://{teile.netloc}"

@@ -93,8 +93,8 @@ def generate_qr_code(adresse):
 @public_bp.route("/", methods=["GET", "POST"])
 def index():
     # Dieselbe Adresse steckt im QR-Code und steht zum Abtippen darüber:
-    # An einem normalen PC nützt ein QR-Code nichts. Zum Abtippen steht sie
-    # gekürzt da, siehe abtipp_adresse().
+    # An einem normalen PC nützt ein QR-Code nichts. Zum Abtippen fehlt nur
+    # der Schrägstrich am Ende, siehe abtipp_adresse().
     adresse = join_url(request.host_url)
     beitritt = abtipp_adresse(adresse)
     qr_code_data = generate_qr_code(adresse)
