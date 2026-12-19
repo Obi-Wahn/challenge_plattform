@@ -118,6 +118,28 @@ def stand():
     return antwort
 
 
+@challenge_bp.route("/challenge/aufgabe/<int:task_id>/startdatei")
+def start_file(task_id):
+    """Die Startdatei einer Aufgabe, für die Teams des laufenden Wettbewerbs.
+
+    Wie die Aufgaben selbst zu jeder Zeit zu haben, auch in der Pause und
+    nach dem Ende - wer die Aufgabe lesen darf, darf auch mit ihr anfangen.
+    """
+    challenge = Challenge.current()
+    team = angemeldetes_team(challenge)
+    if team is None:
+        return redirect(url_for("public.index"))
+
+    task = db.get_or_404(Task, task_id)
+    if task.challenge_id != challenge.id:
+        abort(403)
+
+    pfad = task.start_file_path
+    if not pfad or not os.path.isfile(pfad):
+        abort(404)
+    return send_file(pfad, as_attachment=True, download_name=task.start_file_name)
+
+
 @challenge_bp.route("/challenge")
 def view():
     # Teams always see the currently active competition.

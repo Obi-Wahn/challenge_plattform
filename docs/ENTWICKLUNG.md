@@ -308,6 +308,7 @@ pytest -v                              # mit Namen jedes einzelnen Tests
 | `test_wettbewerb_sicherung.py` | einen ganzen Wettbewerb als ZIP sichern und als neuen einlesen, Namen und Passwörter nur auf Wunsch; der Beispiel-Wettbewerb liest sich ohne Anpassung ein |
 | `test_wettbewerb_aufraeumen.py` | nach dem Wettbewerb aufräumen: Teams und Abgaben löschen, Protokolldatei leeren, Sicherungskopien löschen |
 | `test_schwierigkeit.py` | die Schwierigkeit einer Aufgabe, von der Eingabe bis in die Datei |
+| `test_startdateien.py` | Startdatei je Aufgabe: hochladen, ersetzen, entfernen, von Teams herunterladen, mit Hinweis auf den Ordner im Gruppenlaufwerk, in der Wettbewerbs-Sicherung |
 | `test_reihenfolge.py` | die Reihenfolge der Aufgaben mit ▲ und ▼, von der Aufgabenliste über die Nummern auf der Teamseite bis in Rangliste und Sicherung |
 | `test_leitfaden.py` | der Leitfaden nennt nur Seiten und Dateien, die es gibt |
 | `test_vendor.py` | Versionsliste und `static/vendor/` bleiben deckungsgleich |

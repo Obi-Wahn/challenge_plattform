@@ -86,6 +86,19 @@ tun ist, und was zu tun ist, wenn etwas klemmt.
    sie neben den Punkten und finden so schnell etwas Passendes. Beim Sichern
    reist sie in der JSON-Datei mit.
 
+   Eine **Startdatei** ist optional: eine Datei, mit der die Teams
+   anfangen, etwa ein Scratch-Projekt, in dem Figuren und Bühnenbild der
+   Aufgabe schon stecken. Dann sucht niemand erst in der Bibliothek. Die
+   Teams laden sie bei der Aufgabe mit **📥 Startdatei herunterladen**; in
+   der Aufgabenliste steht dann ein 📎. Liegen die Dateien auch im Netz der
+   Schule, gehört der Ordner beim Wettbewerb unter **Bearbeiten** in das
+   Feld **Ordner mit den Startdateien im Gruppenlaufwerk**, etwa
+   `G:\Informatik-AG\Weihnachten`. Die Teamseite nennt ihn dann bei jeder
+   Aufgabe mit Startdatei, direkt unter dem Knopf. So gibt es zwei Wege zur
+   Datei, falls jemand die heruntergeladene nicht wiederfindet. Die
+   Startdateien reisen mit, wenn der ganze Wettbewerb als ZIP gesichert
+   wird, nicht aber in der JSON-Datei mit den Aufgaben.
+
    Die **Reihenfolge** lässt sich in der Aufgabenliste mit ▲ und ▼ ändern –
    je Klick rückt die Aufgabe eine Stelle. In dieser Reihenfolge stehen die
    Aufgaben auf der Seite der Teams (über jeder „Aufgabe 1“, „Aufgabe 2“ …),

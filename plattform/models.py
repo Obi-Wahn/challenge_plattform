@@ -37,6 +37,9 @@ MAX_AUFGABENTITEL = 200
 MAX_SEITENNAME = 100
 MAX_UNTERTITEL = 300
 MAX_GRUSS = 200
+# Der Ordner mit den Startdateien im Netz der Schule, etwa
+# „G:\Informatik-AG\Weihnachten“. Ein Pfad, kein Aufsatz.
+MAX_ORDNER = 300
 
 # Eine Schulstunde dauert 45 Minuten, ein Doppelblock 90. Nach oben lässt die
 # Grenze Raum für einen ganzen Projekttag, ohne dass ein Vertipper wie "4500"
@@ -175,6 +178,12 @@ class Challenge(db.Model):
     # wieder als offen in der Bewertungsliste. Ausgeschaltet gilt die
     # Freigabe je Abgabe wie früher.
     self_correction = db.Column(db.Boolean, nullable=False, default=True)
+    # Wo die Startdateien auch im Netz der Schule liegen, etwa ein Ordner im
+    # Gruppenlaufwerk. Die Teamseite nennt ihn bei jeder Aufgabe mit
+    # Startdatei, neben dem Knopf zum Herunterladen: Nicht jedes Kind kommt
+    # mit dem Download-Ordner des Browsers zurecht, den Ordner im
+    # Gruppenlaufwerk kennt es aus dem Unterricht. Leer heißt: kein Hinweis.
+    files_folder = db.Column(db.String(MAX_ORDNER), nullable=False, default="")
     tasks = db.relationship('Task', backref='challenge', lazy=True, cascade="all, delete-orphan",
                             order_by="(Task.position, Task.id)")
     teams = db.relationship('Team', backref='challenge', lazy=True, cascade="all, delete-orphan")
@@ -457,7 +466,22 @@ class Task(db.Model):
     # Aufgaben aus der Zeit vor dem Feld stehen alle auf 0 und behalten
     # damit die Reihenfolge, in der sie angelegt wurden (siehe geordnet()).
     position = db.Column(db.Integer, nullable=False, default=0)
+    # Eine Datei, mit der die Teams anfangen, etwa ein Scratch-Projekt mit
+    # den Figuren und dem Bühnenbild der Aufgabe. Wie bei einer Abgabe steht
+    # hier nur der Ablageort unterhalb von uploads/, etwa
+    # „startdateien/7/Rentier.sb3“, siehe abgabe_pfad(). Leer heißt: keine.
+    start_file = db.Column(db.String(300), nullable=True)
     submissions = db.relationship('Submission', backref='task', lazy=True, cascade="all, delete-orphan")
+
+    @property
+    def start_file_path(self):
+        """Wo die Startdatei gerade liegt, oder None ohne Startdatei."""
+        return abgabe_pfad(self.start_file) if self.start_file else None
+
+    @property
+    def start_file_name(self):
+        """Der Name der Startdatei, so wie die Teams sie herunterladen."""
+        return self.start_file.rsplit("/", 1)[-1] if self.start_file else ""
 
     @property
     def difficulty_symbol(self):

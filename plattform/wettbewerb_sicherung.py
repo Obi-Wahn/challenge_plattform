@@ -1,7 +1,8 @@
 """Einen ganzen Wettbewerb als ZIP sichern und wieder einlesen.
 
-Die ZIP enthält eine ``wettbewerb.json`` und im Ordner ``abgaben/`` die
-Dateien, die die Teams hochgeladen haben. In der JSON steht alles, was zum
+Die ZIP enthält eine ``wettbewerb.json``, im Ordner ``abgaben/`` die
+Dateien, die die Teams hochgeladen haben, und im Ordner ``startdateien/`` die
+Startdateien der Aufgaben. In der JSON steht alles, was zum
 Wettbewerb gehört: Name, Untertitel, Gruß, Zeiten, die Aufgaben samt Hinweis
 und Schwierigkeit, die Teams und ihre Abgaben mit Punkten und Feedback.
 
@@ -43,15 +44,17 @@ from datetime import datetime
 from plattform.extensions import db
 from plattform.models import (Challenge, Submission, Task, Team, ablage_von, format_member_names,
                     parse_member_names, MAX_ABGABE_BYTES, MAX_DAUER_MINUTEN,
-                    MAX_GRUSS, MAX_MEMBERS, MAX_TEAMNAME, MAX_TITEL, MAX_UNTERTITEL)
+                    MAX_GRUSS, MAX_MEMBERS, MAX_ORDNER, MAX_TEAMNAME, MAX_TITEL,
+                    MAX_UNTERTITEL)
 from plattform.task_exchange import MAX_TASKS  # dieselbe Grenze wie beim Einlesen von Aufgaben
 from plattform.task_rules import clean_task_values
-from plattform.uploads import abgelegter_dateiname
+from plattform.uploads import abgelegter_dateiname, startdatei_ablegen
 
 FORMAT_NAME = "coding-wettbewerb-sicherung"
 FORMAT_VERSION = 1
 JSON_NAME = "wettbewerb.json"
 ABGABEN_ORDNER = "abgaben"
+STARTDATEIEN_ORDNER = "startdateien"
 
 # Grenzen für das Einlesen. Die Datei kommt zwar nur von der angemeldeten
 # Lehrkraft, aber eine kaputte oder falsche ZIP soll mit einer Meldung
@@ -123,6 +126,14 @@ def sicherung_bauen(challenge, mit_namen, mit_passwoertern=False):
 
                 abgaben.append(eintrag)
 
+        startdateien = {}
+        for task in tasks:
+            pfad = task.start_file_path
+            if pfad and os.path.isfile(pfad):
+                ziel = f"{STARTDATEIEN_ORDNER}/aufgabe_{aufgabe_nr[task.id]}/{task.start_file_name}"
+                zf.write(pfad, ziel)
+                startdateien[task.id] = ziel
+
         inhalt = {
             "format": FORMAT_NAME,
             "version": FORMAT_VERSION,
@@ -145,6 +156,7 @@ def sicherung_bauen(challenge, mit_namen, mit_passwoertern=False):
                 # Augenblick, nicht für eine Sicherung.
                 "durchsagen": bool(challenge.announcements_enabled),
                 "korrektur_ohne_freigabe": bool(challenge.self_correction),
+                "startdateien_ordner": challenge.files_folder or "",
             },
             "aufgaben": [
                 {
@@ -156,6 +168,7 @@ def sicherung_bauen(challenge, mit_namen, mit_passwoertern=False):
                     "hinweis": task.hint or "",
                     "hinweis_sichtbar": bool(task.hint_visible),
                     "schwierigkeit": task.difficulty or "",
+                    "startdatei": startdateien.get(task.id),
                 }
                 for task in tasks
             ],
@@ -349,12 +362,14 @@ def _anlegen(zf, daten, upload_ordner, geschrieben):
         announcements_enabled=bool(wettbewerb.get("durchsagen")),
         # Fehlt die Angabe, gilt der Standard für neue Wettbewerbe.
         self_correction=bool(wettbewerb.get("korrektur_ohne_freigabe", True)),
+        files_folder=str(wettbewerb.get("startdateien_ordner") or "").strip()[:MAX_ORDNER],
     )
     if challenge.paused and not challenge.paused_at:
         challenge.paused = False
     db.session.add(challenge)
     db.session.flush()
 
+    namen_in_zip = set(zf.namelist())
     task_zu = {}
     for eintrag in aufgaben:
         werte, meldungen, problem = clean_task_values(
@@ -370,6 +385,17 @@ def _anlegen(zf, daten, upload_ordner, geschrieben):
                     hint_visible=bool(eintrag.get("hinweis_sichtbar")), **werte)
         db.session.add(task)
         task_zu[_ganzzahl(eintrag.get("nr"))] = task
+
+        startdatei = eintrag.get("startdatei")
+        if isinstance(startdatei, str) and startdatei in namen_in_zip:
+            info = zf.getinfo(startdatei)
+            if not info.is_dir() and info.file_size <= MAX_DATEI_BYTES:
+                # Die Nummer der Aufgabe bestimmt den Ordner. Der Name aus der
+                # ZIP zählt nur als Dateiname, nie als Pfad.
+                db.session.flush()
+                with zf.open(info) as quelle:
+                    daten = quelle.read(MAX_DATEI_BYTES + 1)[:MAX_DATEI_BYTES]
+                geschrieben.append(startdatei_ablegen(task, os.path.basename(startdatei), daten))
 
     team_zu = {}
     vergeben = set()
@@ -393,7 +419,6 @@ def _anlegen(zf, daten, upload_ordner, geschrieben):
     # Die Nummern braucht der Ablageort der Dateien.
     db.session.flush()
 
-    namen_in_zip = set(zf.namelist())
     belegt = set()
     zahlen = {"teams": len(team_zu), "aufgaben": len(task_zu), "abgaben": 0,
               "ohne_datei": 0,

@@ -1,5 +1,8 @@
 """Hochgeladene Dateien verschwinden zusammen mit ihrer Abgabe.
 
+Dasselbe gilt für die Startdatei einer Aufgabe: Sie geht mit der Aufgabe
+oder dem ganzen Wettbewerb.
+
 Eine Abgabe kann auf vier Wegen verschwinden: die Abgabe selbst wird
 gelöscht, oder ihr Team, ihre Aufgabe oder der ganze Wettbewerb - die
 letzten drei über die Kaskade der Datenbank. In allen vier Fällen soll die
@@ -14,12 +17,13 @@ rückholbar.
 
 import os
 
+from flask import current_app
 from sqlalchemy import event
 from sqlalchemy.orm import object_session
 from werkzeug.utils import secure_filename
 
 from plattform.extensions import db
-from plattform.models import Submission
+from plattform.models import Submission, Task, ablage_von
 from plattform.protokoll import stoerung
 
 # Zeichen, die in einem Dateinamen zum Herunterladen stehen bleiben - alles
@@ -105,6 +109,65 @@ def _datei_vormerken(mapper, connection, submission):
         return
 
     zum_loeschen_vormerken(session, submission.pfad)
+
+
+@event.listens_for(Task, "after_delete")
+def _startdatei_vormerken(mapper, connection, task):
+    """Die Startdatei geht mit ihrer Aufgabe, auch beim Löschen des Wettbewerbs."""
+    session = object_session(task)
+    if session is None:
+        return
+
+    zum_loeschen_vormerken(session, task.start_file_path)
+
+
+# Der Ordner unter uploads/, in dem die Startdateien liegen, je Aufgabe ein
+# Unterordner mit ihrer Nummer. Die Teams haben dort Ordner mit Zahlen als
+# Namen - ein Wort kommt sich mit ihnen nicht in die Quere.
+STARTDATEIEN = "startdateien"
+
+
+def startdatei_name(original):
+    """Der Name, unter dem eine Startdatei abgelegt und heruntergeladen wird.
+
+    Wie bei einer Abgabe nur ASCII und nicht zu lang, aber mit der Endung,
+    die die Datei mitbringt - eine Startdatei hat keine vorgeschriebene.
+    Bleibt vom Namen nichts übrig, heißt sie „startdatei“.
+    """
+    endung = os.path.splitext(original or "")[1][:MAX_ENDUNG]
+    name = secure_filename(original or "")
+    if not name or name.lower() == endung.lstrip(".").lower():
+        rest = secure_filename(endung.lstrip("."))
+        name = "startdatei" + ("." + rest if rest else "")
+    return gekuerzter_dateiname(name)
+
+
+def startdatei_ablegen(task, original, daten):
+    """Legt die Startdatei einer Aufgabe ab und trägt sie ein.
+
+    daten sind die Bytes der Datei. Eine vorige Startdatei unter anderem
+    Namen wird erst nach dem Speichern gelöscht, wie bei der Korrektur einer
+    Abgabe. Die Aufgabe braucht schon ihre Nummer (nach einem flush).
+    """
+    session = object_session(task) or db.session
+    ordner = os.path.join(current_app.config["UPLOAD_FOLDER"], STARTDATEIEN, str(task.id))
+    os.makedirs(ordner, exist_ok=True)
+    pfad = os.path.join(ordner, startdatei_name(original))
+
+    alt = task.start_file_path
+    with open(pfad, "wb") as ziel:
+        ziel.write(daten)
+    if alt and os.path.abspath(alt) != os.path.abspath(pfad):
+        zum_loeschen_vormerken(session, alt)
+    task.start_file = ablage_von(pfad)
+    return pfad
+
+
+def startdatei_entfernen(task):
+    """Nimmt die Startdatei einer Aufgabe weg; die Datei geht nach dem Speichern."""
+    session = object_session(task) or db.session
+    zum_loeschen_vormerken(session, task.start_file_path)
+    task.start_file = None
 
 
 def _melden(pfad, fehler):
