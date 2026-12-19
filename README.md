@@ -86,7 +86,7 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 
 ### Für den großen Bildschirm (Display, Smartboard oder Beamer)
 *   **Startseite** mit Gruß, Adresse zum Abtippen und QR-Code, ohne Scrollen.
-*   **Rangliste** mit Punkten je Aufgabe, „A1: Titel“ über den Spalten und der Restzeit, lädt sich alle 30 Sekunden neu; nach dem Ende führt sie zum Siegerpodest.
+*   **Rangliste** mit Punkten je Aufgabe, „A1: Titel“ über den Spalten, der Restzeit und der Adresse für Nachzügler, lädt sich alle 30 Sekunden neu; nach dem Ende führt sie zum Siegerpodest.
 *   **Rangliste einfrieren** ab einstellbaren Minuten vor Schluss, je Wettbewerb; jedes Team sieht seine eigenen Punkte weiter aktuell.
 *   **Hell oder dunkel** wie das Gerät, umschaltbar in der Leiste; die Wahl merkt sich nur der Browser.
 *   **Siegerehrung**: Podest der besten drei, Platz für Platz aufgedeckt; Gleichstände teilen sich einen Platz.
