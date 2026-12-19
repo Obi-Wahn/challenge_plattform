@@ -219,8 +219,12 @@ def logout():
 def scoreboard():
     challenge = Challenge.current()
 
+    # Dieselbe Adresse wie groß auf der Startseite, klein neben dem Titel:
+    # für Teams, die später dazukommen oder die Seite geschlossen haben.
+    beitritt = abtipp_adresse(join_url(request.host_url))
+
     if not challenge:
-        return render_template("scoreboard.html", challenge=None)
+        return render_template("scoreboard.html", challenge=None, beitritt=beitritt)
 
     # Ist der Wettbewerb vorbei, führt die Rangliste zum Siegerpodest - die
     # am Beamer beim nächsten Neuladen von selbst, und genauso jeder neue
@@ -244,6 +248,7 @@ def scoreboard():
     return render_template(
         "scoreboard.html",
         challenge=challenge,
+        beitritt=beitritt,
         tasks=tasks,
         teams=standings,
         status=status,

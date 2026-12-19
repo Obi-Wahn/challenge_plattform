@@ -156,7 +156,9 @@ tun ist, und was zu tun ist, wenn etwas klemmt.
    starten für“ startet auf einem nicht aktiven Wettbewerb nur seine Uhr; die
    Meldung danach sagt, dass die Teams ihn erst nach dem Aktivieren sehen.
 3. Rangliste `/scoreboard` auf dem großen Bildschirm öffnen. Oben läuft die Zeit, darunter
-   füllt sich die Tabelle mit jeder Bewertung.
+   füllt sich die Tabelle mit jeder Bewertung. Rechts neben dem Titel steht
+   klein die Adresse der Startseite – für Teams, die später dazukommen oder
+   die Seite zwischendurch geschlossen haben.
 4. Teams registrieren sich selbst auf der Startseite `/`: Teamname und ein
    Passwort, das sie sich ausdenken: mindestens 4 Zeichen, und nicht der
    Teamname oder „1234“, sonst rät es ein anderes Team. Jedes Team merkt sich

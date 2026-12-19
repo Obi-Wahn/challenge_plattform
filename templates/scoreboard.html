@@ -14,15 +14,25 @@
     {{ zeitleiste(challenge, status, seconds, url_for('public.scoreboard'), mitte=True) }}
     {% endif %}
 
-    <div class="text-center mb-5">
-      <h1 class="display-4 fw-bold">🏆 Rangliste</h1>
-      <p class="lead text-secondary">
+    <!-- Rechts neben dem Titel steht klein die Adresse der Startseite: Am
+         großen Bildschirm sehen sie auch Teams, die später dazukommen oder
+         die Seite zwischendurch geschlossen haben. Der Titel bleibt dabei
+         in der Mitte, auf dem Handy rückt die Adresse unter ihn. -->
+    <div class="ranglisten-kopf text-center mb-5">
+      <h1 class="ranglisten-titel display-4 fw-bold">🏆 Rangliste</h1>
+      <p class="ranglisten-untertitel lead text-secondary">
         {% if challenge %}
         {{ challenge.title }}
         {% else %}
         {{ event.name }}
         {% endif %}
       </p>
+      {% if beitritt %}
+      <p class="ranglisten-adresse">
+        <span class="ranglisten-adresse-wort">⌨️ Zum Mitmachen:</span>
+        <span class="ranglisten-adresse-text">{{ beitritt }}</span>
+      </p>
+      {% endif %}
     </div>
 
     {% if eingefroren %}
