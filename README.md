@@ -61,6 +61,7 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 *   **Aktualisiert sich selbst** alle 15 Sekunden: Pause, Hinweise, Durchsagen und neue Zeiten kommen ohne Neuladen an.
 *   **Abgabe je Aufgabe**: Processing (`.pde`), Scratch (`.sb`/`.sb3`), Python (`.py`), Java (`.java`), MakeCode/Calliope (`.hex`/`.mkcd`), Open Roberta und Snap! (`.xml`), Arduino (`.ino`), App Inventor (`.aia`), Jupyter (`.ipynb`) — das Format legt die Aufgabe fest.
 *   **Eigene Skripte ansehen**: Scratch-, Snap!- und MakeCode-Abgaben als Blöcke, jedes Team nur seine eigene.
+*   **Startdateien** je Aufgabe zum Herunterladen, etwa ein Scratch-Projekt mit den Figuren; auf Wunsch steht dabei, in welchem Ordner im Gruppenlaufwerk sie auch liegen.
 *   **Hinweise**, die die Lehrkraft freischaltet, wenn ein Team nicht weiterkommt.
 *   **Korrektur**: Solange der Wettbewerb läuft, ersetzt ein Team seine Abgabe selbst; je Wettbewerb abschaltbar.
 *   **Namen für die Urkunde** trägt das Team selbst ein, auf die Urkunde kommen sie nach der Freigabe.
@@ -70,7 +71,7 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 *   **Steuerzentrale**: Zustand, Teams, Aufgaben und offene Bewertungen auf einen Blick, geordnet nach Vorbereitung, Wettbewerb und Abschluss.
 *   **Wettbewerbe verwalten**: anlegen, aktivieren, pausieren, beenden, wieder öffnen und löschen; beim Anlegen lassen sich die Teams eines früheren Wettbewerbs übernehmen.
 *   **Eigener Name je Wettbewerb**, mit Untertitel und Gruß auf der Startseite, auf allen Seiten und Urkunden, auch wenn längst ein anderer läuft.
-*   **Aufgaben** in Markdown mit Dateiformat, Schwierigkeit und Hinweis, sortierbar mit ▲ und ▼, als JSON zu sichern und wieder einzulesen; fertige Sätze für Scratch, Snap! und Calliope liegen unter `beispiele/`.
+*   **Aufgaben** in Markdown mit Dateiformat, Schwierigkeit, Hinweis und Startdatei, sortierbar mit ▲ und ▼, als JSON zu sichern und wieder einzulesen; fertige Sätze für Scratch, Snap! und Calliope liegen unter `beispiele/`.
 *   **Wettbewerb sichern** als ZIP und als neuen Wettbewerb wieder einlesen, auch auf einem anderen Rechner; Namen und Passwörter nur auf Wunsch. Ein Beispiel-Wettbewerb liegt unter `beispiele/`.
 *   **Aufräumen**: Nach dem Ende löscht ein Knopf alle Teams und Abgaben; Protokolldatei und alte Sicherungskopien lassen sich unter Einstellungen löschen.
 *   **Zeit im Griff**: Start- und Endzeit oder eine Dauer, „Jetzt starten für … Min.“; die Pause hält die Uhr an.
@@ -349,8 +350,9 @@ Knopf lädt eine ZIP-Datei herunter:
 
 | In der ZIP | Inhalt |
 |---|---|
-| `wettbewerb.json` | Name, Untertitel, Gruß, Zeiten, ob die Rangliste einfriert, ob Durchsagen eingeschaltet sind (ohne deren Text) und ob Teams selbst korrigieren dürfen, Aufgaben mit Hinweis und Schwierigkeit, Teams, Abgaben mit Punkten, Feedback und Zeitpunkt |
+| `wettbewerb.json` | Name, Untertitel, Gruß, Ordner der Startdateien, Zeiten, ob die Rangliste einfriert, ob Durchsagen eingeschaltet sind (ohne deren Text) und ob Teams selbst korrigieren dürfen, Aufgaben mit Hinweis und Schwierigkeit, Teams, Abgaben mit Punkten, Feedback und Zeitpunkt |
 | `abgaben/team_<n>/` | die abgegebenen Dateien, je Team ein Ordner |
+| `startdateien/aufgabe_<n>/` | die Startdateien der Aufgaben, falls es welche gibt |
 
 Eingelesen wird sie unter **➕ Neuer Wettbewerb → Oder aus einer Sicherung
 einlesen**. Daraus entsteht immer ein **neuer, inaktiver** Wettbewerb; ein

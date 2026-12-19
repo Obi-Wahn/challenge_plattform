@@ -148,6 +148,25 @@
         {{ schwierigkeit(task) }}
       </div>
 
+      {# Gleich unter Punkten und Schwierigkeit, noch vor dem Aufgabentext:
+         Mit der Startdatei fängt ein Team an. Ein Abschnitt weiter unten
+         wurde im Weihnachts-Wettbewerb 2026 oft überlesen. Beide Wege
+         stehen da, weil nicht jedes Kind die heruntergeladene Datei
+         wiederfindet - den Ordner im Gruppenlaufwerk kennt es. #}
+      {% if task.start_file %}
+      <div class="startdatei mb-2 p-2 rounded border border-info small">
+        <a class="btn btn-sm btn-info me-1"
+          href="{{ url_for('challenge.start_file', task_id=task.id) }}">📥 Startdatei herunterladen</a>
+        <span class="text-secondary">{{ task.start_file_name }}</span>
+        {% if challenge.files_folder %}
+        <div class="mt-2">
+          📁 Ihr findet die Startdatei auch im Gruppenlaufwerk im Ordner
+          <code class="startdatei-ordner text-reset">{{ challenge.files_folder }}</code>.
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+
       {% if aufgabentext.rest %}
       <!-- Markdown Rendering -->
       <div class="text-secondary task-description">

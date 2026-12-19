@@ -3,7 +3,7 @@ from flask import (Blueprint, render_template, request, redirect, url_for,
 from plattform.extensions import db
 from plattform.models import (Team, Challenge, Task, Submission, Settings, TASK_FORMATS,
                     MAX_DAUER_MINUTEN, MAX_GRUSS, MAX_SEITENNAME, MAX_TITEL,
-                    MAX_UNTERTITEL, MIN_TEAMPASSWORT,
+                    MAX_UNTERTITEL, MAX_ORDNER, MIN_TEAMPASSWORT,
                     TEXT_FORMATS, TASK_DIFFICULTIES, MAX_MEMBERS,
                     MAX_MEMBER_TEXT_LENGTH, format_member_names,
                     parse_member_names, event_branding)
@@ -19,7 +19,7 @@ from plattform.wettbewerb_sicherung import (sicherung_bauen, sicherung_einlesen,
                                   SicherungFehler)
 from plattform.protokoll import ereignis, stoerung
 from plattform.sitzung import admin_angemeldet, bewertung_angemeldet
-from plattform.uploads import safe_name
+from plattform.uploads import safe_name, startdatei_ablegen, startdatei_entfernen
 from plattform.skripte import als_bloecke, skripte_antwort
 from plattform.datenschutz import (groesse_text, protokoll_leeren, protokolldateien,
                          sicherungskopien, sicherungskopien_loeschen,
@@ -151,6 +151,22 @@ def geprüfte_aufgabenwerte(form):
         form.get("hint"),
         form.get("difficulty"),
     )
+
+
+def startdatei_aus_formular(task):
+    """Übernimmt Startdatei oder „Startdatei entfernen“ aus dem Aufgabenformular.
+
+    Gibt zurück, was ins Protokoll gehört: "neu", "entfernt" oder None.
+    Eine neue Datei sticht das Häkchen - wer beides tut, will tauschen.
+    """
+    upload = request.files.get("start_file")
+    if upload and upload.filename:
+        startdatei_ablegen(task, upload.filename, upload.read())
+        return "neu"
+    if request.form.get("remove_start_file") and task.start_file:
+        startdatei_entfernen(task)
+        return "entfernt"
+    return None
 
 
 def challenge_overview(challenge):
@@ -352,6 +368,7 @@ def challenge_edit(cid):
         # Antwort "nimm den aus den Einstellungen", nicht ein Versehen.
         challenge.tagline = request.form.get("tagline", "").strip()[:MAX_UNTERTITEL]
         challenge.greeting = request.form.get("greeting", "").strip()[:MAX_GRUSS]
+        challenge.files_folder = request.form.get("files_folder", "").strip()[:MAX_ORDNER]
         # Erst prüfen, dann verstellen: Eine unbrauchbare Dauer soll die
         # Eingabe abweisen, ohne unterwegs schon die Zeiten verstellt zu haben.
         dauer, dauer_fehler = gelesene_dauer(request.form.get("duration_minutes"))
@@ -502,9 +519,13 @@ def challenge_tasks(cid):
 
         task = Task(challenge_id=cid, position=Task.naechste_position(cid), **werte)
         db.session.add(task)
+        # Die Startdatei kommt in den Ordner mit der Nummer der Aufgabe.
+        db.session.flush()
+        startdatei = startdatei_aus_formular(task)
         db.session.commit()
-        ereignis("Aufgabe angelegt: „%s“ (#%s) in Wettbewerb „%s“ (#%s)",
-                 task.title, task.id, challenge.title, cid)
+        ereignis("Aufgabe angelegt: „%s“ (#%s) in Wettbewerb „%s“ (#%s)%s",
+                 task.title, task.id, challenge.title, cid,
+                 f", mit Startdatei {task.start_file_name}" if startdatei else "")
 
         for hinweis in hinweise:
             flash(hinweis, "warning")
@@ -859,8 +880,11 @@ def task_edit(tid):
 
         for feld, wert in werte.items():
             setattr(task, feld, wert)
+        startdatei = startdatei_aus_formular(task)
         db.session.commit()
-        ereignis("Aufgabe bearbeitet: „%s“ (#%s)", task.title, task.id)
+        ereignis("Aufgabe bearbeitet: „%s“ (#%s)%s", task.title, task.id,
+                 {"neu": f", neue Startdatei {task.start_file_name}",
+                  "entfernt": ", Startdatei entfernt"}.get(startdatei, ""))
 
         for hinweis in hinweise:
             flash(hinweis, "warning")
@@ -872,6 +896,16 @@ def task_edit(tid):
         task_formats=TASK_FORMATS,
         task_difficulties=TASK_DIFFICULTIES,
     )
+
+@admin_bp.route("/tasks/<int:tid>/startdatei")
+def task_start_file(tid):
+    """Die Startdatei einer Aufgabe, zum Nachsehen für die Lehrkraft."""
+    task = db.get_or_404(Task, tid)
+    pfad = task.start_file_path
+    if not pfad or not os.path.isfile(pfad):
+        flash(f"Zu „{task.title}“ liegt keine Startdatei auf dem Server.", "warning")
+        return redirect(url_for('admin.task_edit', tid=tid))
+    return send_file(pfad, as_attachment=True, download_name=task.start_file_name)
 
 @admin_bp.route("/tasks/<int:tid>/toggle_hint", methods=["POST"])
 def task_toggle_hint(tid):

@@ -36,6 +36,7 @@ ADDED_COLUMNS = {
         "announcement_text": "VARCHAR(200) NOT NULL DEFAULT ''",
         "announcement_at": "DATETIME",
         "self_correction": "BOOLEAN NOT NULL DEFAULT 1",
+        "files_folder": "VARCHAR(300) NOT NULL DEFAULT ''",
     },
     "teams": {
         "member_names": "TEXT",
@@ -47,6 +48,7 @@ ADDED_COLUMNS = {
         "hint_visible": "BOOLEAN DEFAULT 0",
         "difficulty": "VARCHAR(10) NOT NULL DEFAULT ''",
         "position": "INTEGER NOT NULL DEFAULT 0",
+        "start_file": "VARCHAR(300)",
     },
     "submissions": {
         "resubmit_allowed": "BOOLEAN DEFAULT 0",

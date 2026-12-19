@@ -29,6 +29,7 @@
         <span class="text-secondary ms-2">
           ({{ t.max_points }} Punkte)
         </span>
+        {% if t.start_file %}<span class="ms-1" title="Startdatei: {{ t.start_file_name }}">📎</span>{% endif %}
         {{ schwierigkeit(t) }}
       </div>
 
@@ -91,7 +92,7 @@
 
   <h3 class="mb-3">Neue Aufgabe anlegen</h3>
 
-  <form method="post">
+  <form method="post" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="mb-3">
       <label class="form-label">Titel</label>
@@ -134,6 +135,15 @@
         placeholder="Tipp, falls ein Team nicht weiterkommt"></textarea>
     </div>
 
+    <div class="mb-3">
+      <label class="form-label">Startdatei <span class="text-secondary">(optional)</span></label>
+      <input type="file" name="start_file" class="form-control">
+      <div class="form-text text-secondary">
+        Eine Datei, mit der die Teams anfangen, etwa ein Scratch-Projekt mit den Figuren
+        und dem Bühnenbild der Aufgabe. Sie steht bei der Aufgabe zum Herunterladen.
+      </div>
+    </div>
+
     <button class="btn btn-primary">
       ➕ Aufgabe hinzufügen
     </button>
@@ -148,7 +158,8 @@
   <p class="text-secondary">
     Aufgaben, die gut funktioniert haben, lassen sich als Datei sichern und beim
     nächsten Wettbewerb wieder einlesen. Die Datei enthält nur die Aufgaben –
-    mit Schwierigkeit, aber ohne Abgaben und ohne Punkte der Teams. Hinweise sind
+    mit Schwierigkeit, aber ohne Startdateien, ohne Abgaben und ohne Punkte der Teams.
+    Startdateien kommen mit, wenn der ganze Wettbewerb als ZIP gesichert wird. Hinweise sind
     nach dem Einlesen zunächst verborgen.
   </p>
 
