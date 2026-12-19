@@ -121,8 +121,8 @@ tun ist, und was zu tun ist, wenn etwas klemmt.
       bzw. den Port aus `PORT` in der `.env`).
 - [ ] **Adresse notieren.** Sie steht auch groß auf der Startseite über
       dem QR-Code und lässt sich abtippen – wichtig, weil an normalen PCs und
-      Laptops ein QR-Code nichts nützt. Dort fehlt das `http://` davor: Das
-      ergänzt der Browser beim Eintippen selbst.
+      Laptops ein QR-Code nichts nützt. Sie steht dort genauso wie im
+      Terminal unter „Für die Teams“, mit `http://` davor.
 - [ ] **Hilft jemand beim Bewerten?** Dann unter *Einstellungen* →
       *Bewertungszugang* ein eigenes Passwort setzen (mindestens 6 Zeichen,
       nicht das Admin-Passwort) und weitergeben. Die Anmeldung läuft wie beim
