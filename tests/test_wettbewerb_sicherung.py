@@ -43,7 +43,7 @@ def wettbewerb(flask_app, make_challenge, make_task, make_team, database):
            feedback="Schön gelöst", timestamp=datetime(2026, 9, 1, 8, 40))
     abgabe(blitz, quiz, b"print('hallo')", "quiz.py", points=None)
     abgabe(donner, labyrinth, b"scratch-donner", "labyrinth.sb3", points=6,
-           resubmit_allowed=True)
+           resubmit_allowed=True, corrected=True)
     database.session.commit()
     return challenge
 
@@ -228,6 +228,8 @@ class TestHinUndZurueck:
 
         donner = Team.query.filter_by(challenge_id=neu.id, name="Team Donner").one()
         assert donner.submissions[0].resubmit_allowed is True
+        assert donner.submissions[0].corrected is True
+        assert abgabe.corrected is False
 
     def test_der_alte_bleibt_unberuehrt(self, admin, wettbewerb, database):
         einlesen(admin, sichern(admin, wettbewerb).data)

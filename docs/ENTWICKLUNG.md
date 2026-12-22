@@ -258,7 +258,7 @@ pytest -v                              # mit Namen jedes einzelnen Tests
 | `test_rangliste_einfrieren.py` | die Rangliste vor Schluss einfrieren, von der Einstellung über Pause und Ende bis zum Auflösen |
 | `test_podest_nach_ende.py` | nach dem Ende führt die Rangliste zum Siegerpodest, die ganze Rangliste über den Link darunter |
 | `test_durchsage.py` | Durchsagen an alle Teams, vom Schalter im Formular bis auf Teamseite und Rangliste |
-| `test_korrektur_ohne_freigabe.py` | Teams korrigieren ihre Abgabe selbst, vom Schalter im Formular über Teamseite und Bewertungsseite bis zur Sicherung |
+| `test_korrektur_ohne_freigabe.py` | Teams korrigieren ihre Abgabe selbst, vom Schalter im Formular über Teamseite und Bewertungsseite samt Schild „Korrektur“ bis zur Sicherung |
 | `test_aktualisierung.py` | die Teamseite holt sich den Stand von selbst |
 | `test_veranstaltungsname.py` | eigener Name und Gruß je Wettbewerb, Urkunden für ältere Wettbewerbe |
 | `test_aktiver_wettbewerb.py` | welcher Wettbewerb gilt, wird ausdrücklich gewählt – auch nach dem Löschen und Einlesen |

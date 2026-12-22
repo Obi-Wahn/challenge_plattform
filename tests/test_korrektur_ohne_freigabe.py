@@ -222,6 +222,102 @@ class TestBewertungsseite:
         assert "Abgabe vollständig löschen" in html
 
 
+class TestSchild:
+    """Beim Bewerten ist zu sehen, ob ein Team seine erste Datei ersetzt hat."""
+
+    SCHILD = ">🔁 Korrektur</span>"
+
+    def seite(self, admin):
+        return admin.get("/admin/submissions").get_data(as_text=True)
+
+    def test_erst_die_zweite_datei_bekommt_es(
+            self, admin, make_challenge, make_task, logged_in_team):
+        challenge = make_challenge()
+        task = make_task(challenge)
+        client, _team = logged_in_team(challenge)
+
+        abgeben(client, task, inhalt=b"erster versuch")
+        assert self.SCHILD not in self.seite(admin)
+
+        abgeben(client, task, inhalt=b"zweiter versuch")
+        assert self.SCHILD in self.seite(admin)
+
+    def test_auch_nach_einer_freigabe(
+            self, admin, make_challenge, make_task, logged_in_team, database):
+        from plattform.models import Submission
+
+        challenge = make_challenge(self_correction=False)
+        task = make_task(challenge)
+        client, _team = logged_in_team(challenge)
+        abgeben(client, task)
+        Submission.query.one().resubmit_allowed = True
+        database.session.commit()
+        # Die Freigabe allein ist noch keine Korrektur.
+        assert self.SCHILD not in self.seite(admin)
+
+        abgeben(client, task, inhalt=b"verbessert")
+        assert self.SCHILD in self.seite(admin)
+
+    def test_eine_abgewiesene_datei_zaehlt_nicht(
+            self, admin, make_challenge, make_task, logged_in_team):
+        challenge = make_challenge()
+        task = make_task(challenge)
+        client, _team = logged_in_team(challenge)
+        abgeben(client, task)
+
+        abgeben(client, task, inhalt=b"")
+        abgeben(client, task, dateiname="falsch.txt")
+
+        assert self.SCHILD not in self.seite(admin)
+
+    def test_es_bleibt_beim_bewerten_und_zuruecksetzen(
+            self, admin, make_challenge, make_task, logged_in_team):
+        from plattform.models import Submission
+
+        challenge = make_challenge()
+        task = make_task(challenge)
+        client, _team = logged_in_team(challenge)
+        abgeben(client, task)
+        abgeben(client, task, inhalt=b"verbessert")
+        nummer = Submission.query.one().id
+
+        for eingabe in ({"points": "4"}, {"soft_reset": "1"}):
+            admin.post("/admin/submissions", data={
+                "csrf_token": csrf_token(admin, "/admin/submissions"),
+                "submission_id": nummer, **eingabe})
+            assert self.SCHILD in self.seite(admin)
+
+    def test_nach_dem_loeschen_beginnt_es_von_vorn(
+            self, admin, make_challenge, make_task, logged_in_team):
+        from plattform.models import Submission
+
+        challenge = make_challenge()
+        task = make_task(challenge)
+        client, _team = logged_in_team(challenge)
+        abgeben(client, task)
+        abgeben(client, task, inhalt=b"verbessert")
+
+        admin.post(f"/admin/reset/{Submission.query.one().id}", data={
+            "csrf_token": csrf_token(admin, "/admin/submissions")})
+        abgeben(client, task)
+
+        assert self.SCHILD not in self.seite(admin)
+
+    def test_abgaben_von_vor_dem_update_haben_keins(
+            self, admin, make_challenge, make_task, logged_in_team, database):
+        """Die neue Spalte kann bei ihnen auch leer sein."""
+        from plattform.models import Submission
+
+        challenge = make_challenge()
+        task = make_task(challenge)
+        client, _team = logged_in_team(challenge)
+        abgeben(client, task)
+        Submission.query.one().corrected = None
+        database.session.commit()
+
+        assert self.SCHILD not in self.seite(admin)
+
+
 class TestSchalter:
     def formular(self, challenge, **mehr):
         daten = {

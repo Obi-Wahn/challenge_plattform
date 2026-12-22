@@ -1121,6 +1121,7 @@ def submissions():
             "points": s.points,
             "feedback": s.feedback,
             "resubmit_allowed": s.resubmit_allowed,
+            "corrected": s.corrected,
             "fassung": s.fassung,
             "abgegeben": s.timestamp,
             "endung": endung,

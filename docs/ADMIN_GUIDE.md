@@ -245,6 +245,9 @@ einem Klick. Abgaben, Punkte und Namen bleiben dabei alle erhalten.
   steht **🔁 Korrektur abgeben**, die neue Datei ersetzt die alte. War die
   Abgabe schon bewertet, fallen Punkte und Feedback weg, und sie steht wieder
   als offen unter *Bewertungen*. Das geht, solange der Wettbewerb läuft.
+  Auf der Bewertungsseite trägt sie das Schild **🔁 Korrektur**, auch noch
+  nach dem Bewerten. Festgehalten wird nur, dass das Team seine Datei ersetzt
+  hat, nicht wie oft und nicht, wie viele Punkte es vorher gab.
   Kommt die Korrektur, während die Abgabe gerade bewertet wird, speichert
   die Plattform die Punkte nicht, sondern meldet die neue Fassung; einmal
   ansehen, dann bewerten.
