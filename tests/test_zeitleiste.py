@@ -168,6 +168,12 @@ class TestNeuladenNurWennNichtsUnterwegsIst:
 
         assert html.count("location.reload") == 1
 
+        # Aufgerufen wird sie zweimal: von der Standabfrage hinter ihrer
+        # Prüfung und vom Knopf für neue Rückmeldungen, den das Team antippt.
+        aufrufe = re.findall(r"if \((.+)\) \{[^{}]*\bneuLaden\(\);", html)
+        assert html.count("neuLaden();") == 2
+        assert aufrufe == ["mussNeuLaden()", "darfNeuLaden()"]
+
     def test_die_uhr_selbst_laedt_nicht_neu(self, make_challenge, logged_in_team):
         """Bei null steht dort nur, dass es so weit ist."""
         challenge = make_challenge(start_time=datetime.now() - timedelta(minutes=5),

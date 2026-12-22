@@ -349,6 +349,41 @@ input::placeholder, textarea::placeholder {
   margin-left: auto;
 }
 
+/* Der Knopf für neue Rückmeldungen schwebt unter der Leiste, statt in ihr zu
+   stehen: Sonst rutschte die ganze Seite nach unten, wenn er erscheint. */
+.zeitleiste-rueckmeldung {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  max-width: 100%;
+  margin-top: 0.5rem;
+}
+
+.rueckmeldung-knopf {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid rgba(94, 231, 223, 0.55);
+  border-radius: 8px;
+  background: #12343f;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  color: #a5f3ec;
+  font-weight: 600;
+  text-align: left;
+}
+
+.rueckmeldung-knopf:hover { text-decoration: underline; }
+
+/* Angesprungen bleibt die Karte unter der klebenden Leiste ganz zu sehen. */
+.aufgabe-karte { scroll-margin-top: 6rem; }
+.aufgabe-karte-neu { outline: 2px solid #5ee7df; }
+
+.aufgabe-neu {
+  margin-left: 0.4rem;
+  background: #5ee7df;
+  color: #0b0f1f;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
 .zeitleiste-laeuft .zeitleiste-stand { color: #4ade80; }
 .zeitleiste-pause .zeitleiste-stand { color: #fbbf24; }
 .zeitleiste-ende .zeitleiste-stand { color: #cfd3ff; }
@@ -952,6 +987,14 @@ input::placeholder, textarea::placeholder {
 [data-farbschema="hell"] .zeitleiste-wort,
 [data-farbschema="hell"] .ranglisten-adresse-wort { color: #5b6280; }
 [data-farbschema="hell"] .zeitleiste-neu { color: #4f46e5; }
+[data-farbschema="hell"] .rueckmeldung-knopf {
+  background: #e0f7f5;
+  border-color: #0f766e;
+  box-shadow: 0 6px 20px rgba(30, 34, 53, 0.15);
+  color: #0f766e;
+}
+[data-farbschema="hell"] .aufgabe-karte-neu { outline-color: #0f766e; }
+[data-farbschema="hell"] .aufgabe-neu { background: #0f766e; color: #fff; }
 [data-farbschema="hell"] .zeitleiste-laeuft .zeitleiste-stand { color: #15803d; }
 [data-farbschema="hell"] .zeitleiste-pause .zeitleiste-stand { color: #b45309; }
 [data-farbschema="hell"] .zeitleiste-ende .zeitleiste-stand { color: #3b4166; }

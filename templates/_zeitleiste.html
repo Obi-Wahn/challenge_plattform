@@ -4,14 +4,18 @@
    Rangliste am Beamer. Beide Uhren müssen im selben Moment dasselbe zeigen,
    auch in der Pause - deshalb gibt es sie nur einmal, hier.
 
-   zeitleiste(challenge, status, seconds, neu_ziel, urkunde_url, mitte)
+   zeitleiste(challenge, status, seconds, neu_ziel, urkunde_url, mitte,
+              rueckmeldung)
      neu_ziel    Adresse für den Link, der bei null erscheint.
      urkunde_url wenn gesetzt, steht nach dem Ende ein Urkunden-Knopf rechts.
      mitte       rückt die Zeile in die Mitte - für den Beamer, wo die Leiste
                  über einer zentrierten Seite steht und links verloren wirkt.
+     rueckmeldung
+                 hängt den Knopf „Rückmeldung zu Aufgabe … ansehen“ an - nur
+                 für die Wettbewerbsseite der Teams, die ihn auch bedient.
 #}
 
-{% macro zeitleiste(challenge, status, seconds, neu_ziel, urkunde_url=None, mitte=False) %}
+{% macro zeitleiste(challenge, status, seconds, neu_ziel, urkunde_url=None, mitte=False, rueckmeldung=False) %}
 <div class="zeitleiste mb-3 {% if mitte %}zeitleiste-mitte {% endif %}{% if status == 'finished' %}zeitleiste-ende{% elif challenge.paused %}zeitleiste-pause{% else %}zeitleiste-laeuft{% endif %}"
   data-ende-stand="{% if status == 'upcoming' %}🟢 Läuft{% else %}🏁 Beendet{% endif %}"
   data-ende-wort="{% if status == 'upcoming' %}Es geht los{% else %}Zeit ist um{% endif %}">
@@ -49,6 +53,14 @@
     {% endif %}
 
   </div>
+
+  {% if rueckmeldung %}
+  <!-- Der Rahmen steht immer da, auch leer: Nur so lesen Vorleseprogramme
+       vor, wenn darin etwas erscheint. -->
+  <div class="zeitleiste-rueckmeldung" role="status">
+    <button type="button" class="rueckmeldung-knopf" id="rueckmeldung-knopf" hidden></button>
+  </div>
+  {% endif %}
 </div>
 {% endmacro %}
 
