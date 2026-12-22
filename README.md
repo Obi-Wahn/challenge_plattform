@@ -58,7 +58,7 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 *   **Beitritt per QR-Code** oder über die abgetippte Adresse, auf Desktop, Tablet und Smartphone.
 *   **Registrierung je Wettbewerb** mit Teamname und Passwort (mindestens 4 Zeichen). Ist der Wettbewerb beendet oder pausiert oder keiner aktiv, nimmt die Startseite keine neuen Teams an.
 *   **Wettbewerbsseite**: alle Aufgaben durchnummeriert wie in der Rangliste, mit Schwierigkeit (🟢 einfach, 🟡 mittel, 🔴 schwer), Punkten, Feedback und der Restzeit als Leiste.
-*   **Aktualisiert sich selbst** alle 15 Sekunden: Pause, Hinweise, Durchsagen und neue Zeiten kommen ohne Neuladen an.
+*   **Aktualisiert sich selbst** alle 15 Sekunden: Pause, Hinweise, Durchsagen und neue Zeiten kommen ohne Neuladen an, neue Punkte und neues Feedback melden sich mit einem Knopf.
 *   **Abgabe je Aufgabe**: Processing (`.pde`), Scratch (`.sb`/`.sb3`), Python (`.py`), Java (`.java`), MakeCode/Calliope (`.hex`/`.mkcd`), Open Roberta und Snap! (`.xml`), Arduino (`.ino`), App Inventor (`.aia`), Jupyter (`.ipynb`) — das Format legt die Aufgabe fest.
 *   **Eigene Skripte ansehen**: Scratch-, Snap!- und MakeCode-Abgaben als Blöcke, jedes Team nur seine eigene.
 *   **Startdateien** je Aufgabe zum Herunterladen, etwa ein Scratch-Projekt mit den Figuren; auf Wunsch steht dabei, in welchem Ordner im Gruppenlaufwerk sie auch liegen.

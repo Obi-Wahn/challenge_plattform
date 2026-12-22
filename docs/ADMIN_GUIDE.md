@@ -216,6 +216,15 @@ einem Klick. Abgaben, Punkte und Namen bleiben dabei alle erhalten.
   in denen noch etwas offen ist; *Springen zu* führt direkt zu jeder Aufgabe
   und klappt sie auf. Nach **✔ Bewertung speichern** steht die Seite wieder
   bei derselben Abgabe, auch wenn die Aufgabe damit ganz bewertet ist.
+- **Rückmeldung an die Teams**: Neue Punkte, neues Feedback und eine einzeln
+  freigegebene Korrektur meldet die Teamseite von selbst. Innerhalb von etwa
+  15 Sekunden erscheint unter der Zeitleiste zum Beispiel **📬 Rückmeldung zu
+  Aufgabe 4 ansehen**, und der Browser-Tab heißt *📬 Neue Rückmeldung*. In
+  einem Tab im Hintergrund kann es etwas länger dauern. Ein Klick darauf führt
+  zur Aufgabe, die dann umrandet ist und das Schild **📬 Neu** trägt. Von selbst
+  lädt die Seite dafür nicht neu, damit niemand beim Arbeiten gestört wird. Was
+  ein Team schon angesehen hat, merkt sich nur der Browser-Tab, nicht der
+  Server.
 - **Mit Hilfe bewerten**: Wer mit dem Passwort für die Bewertung angemeldet
   ist, sieht dieselbe Seite, nur ohne **🗑 Abgabe vollständig löschen** und
   **🔓 Erneut abgeben erlauben**. Abgaben älterer Wettbewerbe erreicht der

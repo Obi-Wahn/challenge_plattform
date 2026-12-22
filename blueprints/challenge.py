@@ -10,6 +10,7 @@ from plattform.protokoll import ereignis
 from plattform.skripte import als_bloecke, skripte_antwort
 from plattform.certificates import build_certificates_for, certificate_entry, names_line
 from sqlalchemy.exc import IntegrityError
+import hashlib
 import io
 import os
 import secrets
@@ -68,7 +69,8 @@ def seitenstand(challenge):
 
     Eine Bewertung gehört bewusst nicht dazu: Sie ändert nichts daran, was ein
     Team gerade tun darf, und ein Neuladen mitten im Arbeiten kostet mehr, als
-    die Punkte ein paar Minuten früher zu zeigen.
+    die Punkte ein paar Minuten früher zu zeigen. Sie meldet sich stattdessen
+    mit einem Knopf unter der Zeitleiste, siehe rueckmeldungen().
     """
     hinweise = (
         db.session.query(Task.id)
@@ -93,6 +95,40 @@ def seitenstand(challenge):
     ])
 
 
+def abgaben_von(team, challenge):
+    """Die Abgaben des Teams in diesem Wettbewerb."""
+    return Submission.query.filter_by(team_id=team.id).join(Task).filter(
+        Task.challenge_id == challenge.id).all()
+
+
+def rueckmeldungen(abgaben):
+    """Was die Lehrkraft zu den Abgaben gesagt hat, als kurze Kennungen.
+
+    Je Aufgabe eine Kennung für die Bewertung (Punkte und Feedback) und eine
+    für die freigegebene Korrektur. Kennt die offene Seite eine davon noch
+    nicht, meldet sie dem Team eine neue Rückmeldung. Fällt eine weg, etwa
+    weil die Freigabe zurückgenommen wurde, ist das keine Meldung wert -
+    deshalb zwei Kennungen und nicht eine gemeinsame.
+
+    Die Fassung der Abgabe zählt mit: Bekommt eine Korrektur dieselben Punkte
+    wie die Abgabe davor, ist auch das eine neue Rückmeldung. Was ein Team
+    schon gesehen hat, weiß nur sein Browser, der Server hält es nicht fest.
+    """
+    def kennung(*teile):
+        return hashlib.sha256(repr(teile).encode("utf-8")).hexdigest()[:12]
+
+    ergebnis = {}
+    for abgabe in abgaben:
+        kennungen = []
+        if abgabe.points is not None or abgabe.feedback:
+            kennungen.append(kennung(abgabe.fassung, abgabe.points, abgabe.feedback))
+        if abgabe.resubmit_allowed:
+            kennungen.append(kennung(abgabe.fassung, "freigegeben"))
+        if kennungen:
+            ergebnis[str(abgabe.task_id)] = kennungen
+    return ergebnis
+
+
 @challenge_bp.route("/challenge/stand")
 def stand():
     """Der Stand als JSON, für die offene Seite eines Teams.
@@ -110,7 +146,11 @@ def stand():
     if team is None:
         antwort = jsonify({"angemeldet": False})
     else:
-        antwort = jsonify({"angemeldet": True, "stand": seitenstand(challenge)})
+        antwort = jsonify({
+            "angemeldet": True,
+            "stand": seitenstand(challenge),
+            "rueckmeldungen": rueckmeldungen(abgaben_von(team, challenge)),
+        })
 
     # Eine zwischengespeicherte Antwort wäre hier das Gegenteil des Zwecks:
     # Die Seite fragt ja gerade, weil sich etwas geändert haben kann.
@@ -152,10 +192,9 @@ def view():
     if team is None:
         return redirect(url_for("public.index"))
 
-    team_id = team.id
     tasks = Task.geordnet(challenge.id).all()
-    
-    submissions = Submission.query.filter_by(team_id=team_id).join(Task).filter(Task.challenge_id == challenge.id).all()
+
+    submissions = abgaben_von(team, challenge)
     submission_map = {s.task_id: s for s in submissions}
 
     # Dieselbe Restzeit wie auf der Rangliste.
@@ -170,6 +209,7 @@ def view():
         status=status,
         seconds=seconds,
         team=team.name,
+        team_id=team.id,
         member_names_enabled=Settings.get().member_names_enabled,
         member_names_text=team.member_names or "",
         member_list=team.member_list,
@@ -179,6 +219,7 @@ def view():
         # seitenstand().
         stand=seitenstand(challenge),
         stand_takt=STAND_TAKT_MS,
+        rueckmeldungen=rueckmeldungen(submissions),
         # Welche Abgaben sich als Blöcke zeigen lassen. Die Bibliothek dafür
         # kommt nur mit, wenn es etwas zu zeichnen gibt.
         mit_skripten={s.id for s in submissions if als_bloecke(s.filename)}

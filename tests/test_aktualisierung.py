@@ -9,9 +9,15 @@ Jetzt liefert der Server eine kurze Kennung dessen mit, was die Seite zeigt
 (`seitenstand()`), und die Seite fragt sie im Takt nach. Ist sie eine andere
 geworden, lädt die Seite neu. Diese Tests prüfen die Kennung und die Route, die
 sie ausgibt - was der Browser daraus macht, steht in challenge.html.
+
+Neue Punkte, neues Feedback und eine freigegebene Korrektur laden die Seite
+nicht neu, sie melden sich mit einem Knopf. Dafür nennt die Route je Aufgabe
+kurze Kennungen (`rueckmeldungen()`).
 """
 
 from datetime import datetime, timedelta
+
+import pytest
 
 from tests.helpers import csrf_token
 
@@ -282,3 +288,148 @@ class TestDerPausenkasten:
 
         assert "Hüpfende Katze" in html
         assert "pause-kasten" in html
+
+
+def abgeben(client, task, upload, inhalt=b"projektdatei"):
+    client.post(f"/submit/{task.id}", data={
+        "csrf_token": csrf_token(client, "/challenge"),
+        "file": upload(inhalt),
+    }, content_type="multipart/form-data")
+
+
+def abgabe_zu(task):
+    from plattform.extensions import db
+    from plattform.models import Submission
+
+    db.session.expire_all()
+    return Submission.query.filter_by(task_id=task.id).one()
+
+
+def bewerten(admin, task, punkte="8", feedback="Fast richtig."):
+    admin.post("/admin/submissions", data={
+        "csrf_token": csrf_token(admin, "/admin/challenges/new"),
+        "submission_id": str(abgabe_zu(task).id),
+        "points": punkte,
+        "feedback": feedback,
+    })
+    assert abgabe_zu(task).points == int(punkte), "Die Abgabe wurde gar nicht bewertet"
+
+
+def freigabe_umschalten(admin, task):
+    admin.post(f"/admin/submissions/{abgabe_zu(task).id}/allow_resubmit", data={
+        "csrf_token": csrf_token(admin, "/admin/challenges/new"),
+    })
+
+
+class TestNeueRueckmeldungen:
+    """Sie laden die Seite nicht neu, sie melden sich."""
+
+    @pytest.fixture
+    def aufgabe(self, make_challenge, make_task):
+        challenge = make_challenge(start_time=datetime.now() - timedelta(minutes=5))
+        return make_task(challenge)
+
+    @pytest.fixture
+    def team(self, aufgabe, logged_in_team, upload):
+        """Ein Team, das die Aufgabe schon abgegeben hat."""
+        client, _ = logged_in_team(aufgabe.challenge)
+        abgeben(client, aufgabe, upload)
+        return client
+
+    def kennungen(self, client, aufgabe):
+        return geholter_stand(client)["rueckmeldungen"].get(str(aufgabe.id), [])
+
+    def test_eine_unbewertete_abgabe_meldet_nichts(self, team):
+        assert geholter_stand(team)["rueckmeldungen"] == {}
+
+    def test_eine_bewertung_meldet_sich(self, admin, team, aufgabe):
+        bewerten(admin, aufgabe)
+
+        assert len(self.kennungen(team, aufgabe)) == 1
+
+    def test_null_punkte_ohne_feedback_melden_sich_auch(self, admin, team, aufgabe):
+        bewerten(admin, aufgabe, punkte="0", feedback="")
+
+        assert len(self.kennungen(team, aufgabe)) == 1
+
+    @pytest.mark.parametrize("neu", [
+        {"punkte": "9"}, {"feedback": "Jetzt fehlt nur noch der Ton."},
+    ])
+    def test_geaenderte_punkte_oder_feedback_melden_sich_neu(
+        self, admin, team, aufgabe, neu
+    ):
+        bewerten(admin, aufgabe)
+        vorher = self.kennungen(team, aufgabe)
+
+        bewerten(admin, aufgabe, **neu)
+
+        assert self.kennungen(team, aufgabe) != vorher
+
+    def test_dieselbe_bewertung_noch_einmal_meldet_nichts_neues(self, admin, team, aufgabe):
+        bewerten(admin, aufgabe)
+        vorher = self.kennungen(team, aufgabe)
+
+        bewerten(admin, aufgabe)
+
+        assert self.kennungen(team, aufgabe) == vorher
+
+    def test_eine_freigegebene_korrektur_kommt_dazu(self, admin, team, aufgabe):
+        bewerten(admin, aufgabe)
+        vorher = self.kennungen(team, aufgabe)
+
+        freigabe_umschalten(admin, aufgabe)
+
+        jetzt = self.kennungen(team, aufgabe)
+        assert len(jetzt) == 2
+        assert set(vorher) < set(jetzt)
+
+    def test_eine_zurueckgenommene_freigabe_meldet_nichts_neues(self, admin, team, aufgabe):
+        bewerten(admin, aufgabe)
+        vorher = self.kennungen(team, aufgabe)
+
+        freigabe_umschalten(admin, aufgabe)
+        freigabe_umschalten(admin, aufgabe)
+
+        assert self.kennungen(team, aufgabe) == vorher
+
+    def test_dieselben_punkte_fuer_eine_korrektur_melden_sich_neu(
+        self, admin, team, aufgabe, upload
+    ):
+        """Das Team wartet auf eine Antwort zur neuen Fassung - auch wenn sie
+        genauso ausfällt wie die zur alten."""
+        bewerten(admin, aufgabe)
+        vorher = self.kennungen(team, aufgabe)
+        freigabe_umschalten(admin, aufgabe)
+        abgeben(team, aufgabe, upload, b"neue Fassung")
+        assert self.kennungen(team, aufgabe) == [], "Die alte Bewertung gilt noch"
+
+        bewerten(admin, aufgabe)
+
+        assert set(self.kennungen(team, aufgabe)).isdisjoint(vorher)
+
+    def test_ein_anderes_team_erfaehrt_nichts_davon(self, admin, team, aufgabe,
+                                                    logged_in_team):
+        bewerten(admin, aufgabe)
+        anderes, _ = logged_in_team(aufgabe.challenge, name="Team Donner")
+
+        assert geholter_stand(anderes)["rueckmeldungen"] == {}
+
+    def test_punkte_und_feedback_stehen_nicht_in_der_antwort(self, admin, team, aufgabe):
+        """Die Abfrage läuft alle 15 Sekunden - sie sagt nur, dass es etwas
+        Neues gibt, nicht was."""
+        bewerten(admin, aufgabe, feedback="Streng geheim.")
+
+        assert "geheim" not in team.get("/challenge/stand").get_data(as_text=True)
+
+    def test_die_seite_bringt_kennungen_knopf_und_karten_mit(self, admin, team, aufgabe):
+        bewerten(admin, aufgabe)
+
+        html = team.get("/challenge").get_data(as_text=True)
+
+        assert self.kennungen(team, aufgabe)[0] in html
+        assert 'id="rueckmeldung-knopf" hidden' in html
+        assert f'data-aufgabe="{aufgabe.id}" data-nummer="1"' in html
+
+    def test_die_rangliste_hat_keinen_knopf(self, client, aufgabe):
+        """Sie benutzt dieselbe Zeitleiste, gehört aber keinem Team."""
+        assert "rueckmeldung-knopf" not in client.get("/scoreboard").get_data(as_text=True)

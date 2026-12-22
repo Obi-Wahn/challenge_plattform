@@ -19,7 +19,8 @@
 {% set offen = challenge.accepts_submissions %}
 {{ zeitleiste(challenge, status, seconds,
               url_for('challenge.view'),
-              url_for('challenge.certificate') if challenge.certificates_open else None) }}
+              url_for('challenge.certificate') if challenge.certificates_open else None,
+              rueckmeldung=True) }}
 
 {% if status == "finished" %}
 <p class="text-secondary mb-3">
@@ -122,14 +123,18 @@
 
   {% for task in tasks %}
   <div class="col-md-6">
-    <div class="event-card h-100">
+    <div class="event-card h-100 aufgabe-karte" id="aufgabe-{{ task.id }}"
+      data-aufgabe="{{ task.id }}" data-nummer="{{ loop.index }}">
 
       {% set aufgabentext = task.description | aufgabentext %}
 
       <!-- Gezählt wie in der Rangliste (A1, A2, …), in derselben Reihenfolge
            aus Task.geordnet(): So meinen Teams und Lehrkraft dieselbe Karte,
            wenn sie über eine Nummer reden. -->
-      <div class="aufgabe-nummer">Aufgabe {{ loop.index }}</div>
+      <div class="aufgabe-nummer">
+        Aufgabe {{ loop.index }}
+        <span class="badge aufgabe-neu" hidden>📬 Neu</span>
+      </div>
       <h5 class="mb-1">{{ task.title }}</h5>
 
       <!-- Erst der Satz, der sagt, worum es geht, dann Punkte und
@@ -302,26 +307,25 @@
       form.addEventListener("submit", function () { abgabeLaeuft = true; });
     });
 
-    function darfNeuLaden() {
-      if (abgabeLaeuft) {
-        return false;
-      }
+    // Eine ausgewählte, noch nicht abgeschickte Datei wäre nach dem Neuladen
+    // weg - das Team müsste sie erneut suchen.
+    function dateiGewaehlt() {
+      return Array.from(document.querySelectorAll("input[type='file']")).some(
+        function (feld) { return feld.files && feld.files.length > 0; });
+    }
 
-      // Eine ausgewählte, noch nicht abgeschickte Datei wäre nach dem
-      // Neuladen weg - das Team müsste sie erneut suchen.
-      for (const feld of document.querySelectorAll("input[type='file']")) {
-        if (feld.files && feld.files.length > 0) {
-          return false;
-        }
-      }
-
-      // Getippte, noch nicht gespeicherte Namen ebenso.
+    // Getippte, noch nicht gespeicherte Namen ebenso.
+    function namenGetippt() {
       const namen = document.getElementById("member-names");
-      if (namen && namen.value !== namen.defaultValue) {
-        return false;
-      }
+      return Boolean(namen) && namen.value !== namen.defaultValue;
+    }
 
-      return true;
+    function darfNeuLaden() {
+      return !abgabeLaeuft && !dateiGewaehlt() && !namenGetippt();
+    }
+
+    function neuLaden() {
+      window.location.reload();
     }
 
     // Wenn gerade nicht neu geladen werden darf, bleibt die Änderung nicht
@@ -336,6 +340,136 @@
       neuLadenLink.innerText = "↻ Es hat sich etwas geändert - neu laden";
       neuLadenLink.hidden = false;
       schonAngeboten = true;
+    }
+
+    // ====== Neue Rückmeldungen ======
+    //
+    // Punkte, Feedback und eine freigegebene Korrektur laden die Seite nicht
+    // neu, sie melden sich mit einem Knopf unter der Zeitleiste. Erst wer ihn
+    // antippt, landet bei der Aufgabe - so reißt eine Bewertung niemanden aus
+    // der Arbeit.
+    //
+    // Was das Team schon gesehen hat, merkt sich nur dieser Browser-Tab, bis
+    // er geschlossen wird. Ohne dieses Gedächtnis ginge eine Meldung verloren,
+    // sobald die Seite aus einem anderen Grund neu lädt, etwa nach einer
+    // Abgabe. Sperrt der Browser den Speicher, gilt, was auf der Seite steht.
+    const AUF_DER_SEITE = {{ rueckmeldungen | tojson }};
+    const GESEHEN = "rueckmeldung-gesehen-{{ team_id }}";
+    const ANGETIPPT = "rueckmeldung-angetippt-{{ team_id }}";
+    const TITEL = document.title;
+
+    const knopf = document.getElementById("rueckmeldung-knopf");
+    let aktuell = AUF_DER_SEITE;
+    let gesehen = lies(GESEHEN);
+
+    function lies(name) {
+      try { return JSON.parse(sessionStorage.getItem(name)); } catch (fehler) { return null; }
+    }
+
+    function merke(name, wert) {
+      try { sessionStorage.setItem(name, JSON.stringify(wert)); } catch (fehler) {}
+    }
+
+    // Beim ersten Aufruf in diesem Tab steht alles Bisherige schon da.
+    if (!gesehen) {
+      gesehen = AUF_DER_SEITE;
+      merke(GESEHEN, gesehen);
+    }
+
+    // Die Karten der Aufgaben, zu denen `stand` etwas enthält, das in
+    // `bekannt` noch fehlt.
+    function kartenMitNeuem(stand, bekannt) {
+      return Array.from(document.querySelectorAll(".aufgabe-karte")).filter(function (karte) {
+        const vorher = bekannt[karte.dataset.aufgabe] || [];
+        return (stand[karte.dataset.aufgabe] || []).some(
+          function (kennung) { return !vorher.includes(kennung); });
+      });
+    }
+
+    function zeigeKnopf() {
+      const nummern = kartenMitNeuem(aktuell, gesehen).map(
+        function (karte) { return karte.dataset.nummer; });
+
+      knopf.hidden = nummern.length === 0;
+      // Der Titel erreicht auch ein Team, das gerade in einem anderen Tab
+      // arbeitet, etwa in Scratch.
+      document.title = nummern.length ? "📬 Neue Rückmeldung" : TITEL;
+      if (!nummern.length) {
+        return;
+      }
+
+      const letzte = nummern.pop();
+      let text = "📬 Rückmeldung zu Aufgabe " +
+        (nummern.length ? nummern.join(", ") + " und " : "") + letzte + " ansehen";
+      if (mussNeuLaden() && dateiGewaehlt()) {
+        text += " (Datei danach neu auswählen)";
+      } else if (mussNeuLaden() && namenGetippt()) {
+        text += " (vorher die Namen speichern)";
+      }
+      // Nur bei einer Änderung, sonst läse ein Vorleseprogramm im Takt vor.
+      if (knopf.textContent !== text) {
+        knopf.textContent = text;
+      }
+    }
+
+    // Hat die Seite aus einem anderen Grund schon neu geladen, steht die
+    // Rückmeldung bereits da und es genügt, dorthin zu springen.
+    function mussNeuLaden() {
+      return kartenMitNeuem(aktuell, AUF_DER_SEITE).length > 0;
+    }
+
+    function zeigeKarten(nummern) {
+      const karten = nummern.map(function (nummer) {
+        return document.getElementById("aufgabe-" + nummer);
+      }).filter(Boolean);
+
+      karten.forEach(function (karte) {
+        karte.classList.add("aufgabe-karte-neu");
+        karte.querySelector(".aufgabe-neu").hidden = false;
+      });
+      if (karten.length) {
+        karten[0].scrollIntoView({ behavior: "instant" });
+      }
+    }
+
+    knopf.addEventListener("click", function () {
+      // Während eine Abgabe unterwegs ist, bräche ein Neuladen sie ab. Die
+      // Seite danach zeigt den Knopf wieder.
+      if (abgabeLaeuft) {
+        return;
+      }
+
+      const karten = kartenMitNeuem(aktuell, gesehen).map(
+        function (karte) { return karte.dataset.aufgabe; });
+      gesehen = aktuell;
+      merke(GESEHEN, gesehen);
+
+      if (mussNeuLaden()) {
+        merke(ANGETIPPT, karten);
+        // Sonst stellt der Browser nach dem Neuladen die alte Stelle wieder
+        // her, statt bei der Aufgabe zu bleiben.
+        history.scrollRestoration = "manual";
+        neuLaden();
+      } else {
+        zeigeKnopf();
+        zeigeKarten(karten);
+      }
+    });
+
+    // Wählt das Team erst jetzt eine Datei aus, soll der Knopf es gleich sagen.
+    document.addEventListener("input", zeigeKnopf);
+
+    zeigeKnopf();
+
+    const angetippt = lies(ANGETIPPT);
+    if (angetippt) {
+      try { sessionStorage.removeItem(ANGETIPPT); } catch (fehler) {}
+      zeigeKarten(angetippt);
+      // Ab dem nächsten Neuladen soll der Browser sich die Stelle wieder
+      // merken. Erst nach dem Laden, sonst springt er doch noch zurück.
+      window.addEventListener("load", function () {
+        setTimeout(function () { history.scrollRestoration = "auto"; }, 500);
+      });
     }
 
     async function frageNachDemStand() {
@@ -364,9 +498,12 @@
         return;
       }
 
+      aktuell = daten.rueckmeldungen || {};
+      zeigeKnopf();
+
       if (daten.stand && daten.stand !== STAND) {
         if (darfNeuLaden()) {
-          window.location.reload();
+          neuLaden();
         } else {
           neuLadenAnbieten();
         }

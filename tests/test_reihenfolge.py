@@ -162,7 +162,8 @@ class TestUeberall:
         html = client.get("/challenge").get_data(as_text=True)
 
         karten = re.findall(
-            r'class="aufgabe-nummer">([^<]+)</div>\s*<h5[^>]*>([^<]+)</h5>', html)
+            r'class="aufgabe-nummer">\s*(Aufgabe \d+)\s*<span[^>]*>[^<]*</span>\s*</div>'
+            r'\s*<h5[^>]*>([^<]+)</h5>', html)
         assert karten == [
             ("Aufgabe 1", "Katze"), ("Aufgabe 2", "Punkte"), ("Aufgabe 3", "Gespräch"),
         ]
