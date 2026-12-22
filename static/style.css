@@ -357,6 +357,90 @@ input::placeholder, textarea::placeholder {
 .zeitleiste-knapp .zeitleiste-uhr { color: #fbbf24; }
 .zeitleiste-gleich .zeitleiste-uhr { color: #f87171; }
 
+/* ====== Countdown-Finale auf der Rangliste ====== */
+/* In der letzten Minute wächst die Uhr am großen Bildschirm, damit sie auch
+   aus der letzten Reihe zu lesen ist. */
+.zeitleiste-mitte .zeitleiste-uhr { transition: font-size 0.6s ease; }
+
+.zeitleiste-gross .zeitleiste-zeile {
+  flex-direction: column;
+  align-items: center;
+}
+
+.zeitleiste-gross .zeitleiste-uhr {
+  font-size: clamp(5rem, 17vw, 17rem);
+  line-height: 1;
+}
+
+.zeitleiste-gross .zeitleiste-stand,
+.zeitleiste-gross .zeitleiste-wort { font-size: 1.5rem; }
+
+/* Die letzten zehn Sekunden füllen den Bildschirm. */
+.finale {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: #080a18;
+  text-align: center;
+}
+
+.finale[hidden] { display: none; }
+
+.finale-zahl {
+  color: #f87171;
+  font-size: min(70vh, 55vw);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.finale-ende {
+  color: #fbbf24;
+  font-size: clamp(3.5rem, 13vw, 14rem);
+}
+
+.finale-wort {
+  color: #cfd3ff;
+  font-size: clamp(1.3rem, 3vw, 3rem);
+}
+
+@keyframes finale-puls {
+  from { transform: scale(1.18); opacity: 0.5; }
+  to { transform: none; opacity: 1; }
+}
+
+.finale-puls { animation: finale-puls 0.35s ease-out; }
+
+/* Am großen Bildschirm links neben dem Titel, gegenüber der Adresse, siehe
+   .ranglisten-kopf; auf dem Handy darunter. */
+.ton-knopf {
+  margin-top: 0.75rem;
+  min-height: 44px;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid rgba(127, 135, 180, 0.6);
+  border-radius: 999px;
+  background: #1b2040;
+  color: #fff;
+}
+
+/* Über dem Finale, damit sich der Ton auch dann noch umschalten lässt. */
+.ton-knopf-finale {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zeitleiste-mitte .zeitleiste-uhr { transition: none; }
+  .finale-puls { animation: none; }
+}
+
 /* ====== Pausenkasten auf der Wettbewerbsseite ====== */
 .pause-kasten {
   /* Deutlich sichtbar, aber keine Fehlermeldung: dieselbe Karte wie sonst,
@@ -607,6 +691,13 @@ input::placeholder, textarea::placeholder {
     grid-row: 1;
     justify-self: end;
     align-items: flex-end;
+    margin: 0;
+  }
+
+  .ranglisten-kopf .ton-knopf {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
     margin: 0;
   }
 }
@@ -957,6 +1048,12 @@ input::placeholder, textarea::placeholder {
 [data-farbschema="hell"] .zeitleiste-ende .zeitleiste-stand { color: #3b4166; }
 [data-farbschema="hell"] .zeitleiste-knapp .zeitleiste-uhr { color: #b45309; }
 [data-farbschema="hell"] .zeitleiste-gleich .zeitleiste-uhr { color: #dc2626; }
+
+[data-farbschema="hell"] .finale { background: #fff; }
+[data-farbschema="hell"] .finale-zahl { color: #dc2626; }
+[data-farbschema="hell"] .finale-ende { color: #b45309; }
+[data-farbschema="hell"] .finale-wort { color: #3b4166; }
+[data-farbschema="hell"] .ton-knopf { background: #fff; color: #1e2235; }
 
 [data-farbschema="hell"] .pause-kasten h2 { color: #b45309; }
 [data-farbschema="hell"] .rangliste-eingefroren strong { color: #0369a1; }

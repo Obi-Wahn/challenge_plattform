@@ -148,6 +148,10 @@ tun ist, und was zu tun ist, wenn etwas klemmt.
       Tabelle blass, oben in der Leiste auf **☀️ Hell** wechseln. Der
       Browser an diesem Bildschirm merkt sich das; die Geräte der Teams
       zeigen weiter, was dort eingestellt ist.
+- [ ] **Ton für den Countdown einschalten**, wenn er gewünscht ist: auf der
+      Rangliste links neben dem Titel **🔇 Ton aus** antippen, ein kurzer
+      Probeton zeigt die Lautstärke. Der Knopf ist da, sobald der Wettbewerb eine Start- oder
+      Endzeit hat, und gilt nur für dieses Gerät.
 
 ---
 
@@ -270,6 +274,14 @@ einem Klick. Abgaben, Punkte und Namen bleiben dabei alle erhalten.
 - **Rangliste** `/scoreboard` aktualisiert sich alle 30 Sekunden von selbst und
   trägt die Restzeit oben — sie ist die Seite für den großen Bildschirm, den
   ganzen Wettbewerb über.
+- **Countdown-Finale**: In der letzten Minute wird die Uhr auf der Rangliste
+  sehr groß, die letzten 10 Sekunden füllen den ganzen Bildschirm, danach steht
+  dort kurz *Zeit ist um!*. Mit **🔊 Ton an** links neben dem Titel ist jede
+  dieser Sekunden zu hören. Steht dort **🔔 Für Ton antippen**, hat der Browser den
+  Ton gesperrt, bis jemand den Knopf berührt. Neue Punkte erscheinen in der
+  letzten Minute erst nach dem Ende; eine Pause oder eine geänderte Endzeit
+  kommt trotzdem nach wenigen Sekunden an. Die Teamseiten bleiben, wie sie
+  sind, und ohne Ton.
 - **Rangliste einfrieren**, wenn es am Ende spannend bleiben soll: unter
   *Name & Zeiten* das Häkchen **❄️ Rangliste vor Schluss einfrieren** setzen
   und die Minuten vor Schluss eintragen (vorgeschlagen sind 15). Ab dann
