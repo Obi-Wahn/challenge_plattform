@@ -13,7 +13,7 @@ import zipfile
 
 import pytest
 
-from tests.helpers import csrf_token
+from tests.helpers import csrf_token, knopf_bei_enter
 
 
 def abgeben(client, task, dateiname, inhalt=b"print('hallo')"):
@@ -293,16 +293,31 @@ class TestPunkteEintragen:
         assert Submission.query.one().points is None
 
 
-class TestKnoepfeOhneBewertung:
-    """Die Knöpfe unter einer Abgabe teilen sich das Formular mit dem
-    Punktefeld, und das ist ein Pflichtfeld. Ohne formnovalidate hält der
-    Browser „Erneut abgeben erlauben“ und „Abgabe löschen“ an, solange die
-    Abgabe keine Punkte hat - der Test-Client merkt davon nichts, deshalb
-    steht es hier als Prüfung auf das Attribut."""
+class TestEnterSpeichert:
+    """Enter löst den ersten Knopf des Formulars aus. „Erneut abgeben
+    erlauben“ und „Abgabe vollständig löschen“ stehen auf der Seite vor
+    „Bewertung speichern“; als sie noch zum selben Formular gehörten, fragte
+    Enter im Punktefeld, ob die Abgabe gelöscht werden soll."""
 
-    def test_beide_knoepfe_umgehen_die_pflichtfeldpruefung(
+    @pytest.mark.parametrize("self_correction", [True, False])
+    @pytest.mark.parametrize("feld", ["points", "feedback"])
+    def test_enter_loest_bewertung_speichern_aus(
+            self, admin, make_challenge, make_task, logged_in_team, feld, self_correction):
+        challenge = make_challenge(self_correction=self_correction)
+        task = make_task(challenge, allowed_extension=".py")
+        client, _team = logged_in_team(challenge)
+        abgeben(client, task, "loesung.py")
+
+        html = admin.get("/admin/submissions").get_data(as_text=True)
+
+        knopf = knopf_bei_enter(html, feld)
+        assert "formaction" not in knopf
+        assert "name" not in knopf  # auch nicht „Bewertung zurücksetzen“
+
+    def test_loeschen_und_freigeben_haben_ein_eigenes_formular(
             self, admin, make_challenge, make_task, logged_in_team):
-        import re
+        """Damit hält auch das leere Punktefeld sie nicht an, ein Pflichtfeld
+        im Formular der Bewertung."""
         challenge = make_challenge(self_correction=False)
         task = make_task(challenge, allowed_extension=".py")
         client, _team = logged_in_team(challenge)
@@ -312,7 +327,10 @@ class TestKnoepfeOhneBewertung:
 
         knoepfe = re.findall(r"<button[^>]*formaction=[^>]*>", html)
         assert len(knoepfe) == 2
-        assert all("formnovalidate" in knopf for knopf in knoepfe)
+        assert all('form="abgabe-verwalten"' in knopf for knopf in knoepfe)
+        formular = re.search(r'<form id="abgabe-verwalten".*?</form>', html, re.S).group(0)
+        assert 'name="csrf_token"' in formular
+        assert "required" not in formular
 
 
 class TestNachAufgabenSortiert:

@@ -13,7 +13,7 @@ import os
 
 import pytest
 
-from tests.helpers import ADMIN_PASSWORD, csrf_token
+from tests.helpers import ADMIN_PASSWORD, csrf_token, knopf_bei_enter
 
 PASSWORT = "bewerten-2026"
 
@@ -137,6 +137,15 @@ class TestEinrichten:
         assert "Eingerichtet" in seite
         assert "Bewertungszugang abschalten" in seite
         assert PASSWORT not in seite
+
+    @pytest.mark.parametrize("feld", ["site_name", "signature_name", "review_password"])
+    def test_enter_speichert_und_schaltet_nicht_ab(self, eingerichtet, feld):
+        """Der Knopf zum Abschalten steht vor „Speichern“ und darf deshalb
+        nicht zum selben Formular gehören."""
+        seite = eingerichtet.get("/admin/settings").get_data(as_text=True)
+        knopf = knopf_bei_enter(seite, feld)
+        assert "form" not in knopf
+        assert "formaction" not in knopf
 
     def test_kasten_steht_nach_der_unterschrift(self, admin):
         seite = admin.get("/admin/settings").get_data(as_text=True)
