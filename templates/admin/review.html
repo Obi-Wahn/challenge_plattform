@@ -145,15 +145,14 @@
               class="btn btn-sm btn-outline-light">⬇️ Datei herunterladen</a>
 
             {# Löschen und Freigeben bleiben beim Admin, siehe NUR_BEWERTUNG in
-               blueprints/admin.py. #}
+               blueprints/admin.py. Die Knöpfe gehören zum Formular
+               „abgabe-verwalten“ am Ende der Seite: Enter im Punktefeld löst
+               den ersten Knopf des eigenen Formulars aus, und das muss
+               „Bewertung speichern“ sein. #}
             {% if not nur_bewertung %}
             {# Dürfen Teams selbst korrigieren, braucht es keine Freigabe. #}
             {% if not challenge.self_correction %}
-            {# formnovalidate: Die Knöpfe teilen sich das Formular mit dem
-               Punktefeld, und das ist ein Pflichtfeld. Ohne das Attribut hielt
-               der Browser beide an, solange die Abgabe noch keine Punkte hatte -
-               also genau dann, wenn ein Team die falsche Datei erwischt hat. #}
-            <button type="submit" formnovalidate
+            <button type="submit" form="abgabe-verwalten"
               formaction="{{ url_for('admin.submission_allow_resubmit', submission_id=submission.id) }}"
               class="btn btn-sm {% if submission.resubmit_allowed %}btn-info{% else %}btn-outline-info{% endif %}">
               {% if submission.resubmit_allowed %}
@@ -163,7 +162,7 @@
               {% endif %}
             </button>
             {% endif %}
-            <button type="submit" formnovalidate formaction="{{ url_for('admin.submission_reset', submission_id=submission.id) }}"
+            <button type="submit" form="abgabe-verwalten" formaction="{{ url_for('admin.submission_reset', submission_id=submission.id) }}"
               class="btn btn-outline-danger btn-sm"
               onclick="return confirm('Abgabe wirklich unwiderruflich löschen? Das Team kann dann neu abgeben.');">
               🗑 Abgabe vollständig löschen
@@ -214,6 +213,14 @@
   </div>
 </details>
 {% endfor %}
+
+{% if gruppen and not nur_bewertung %}
+{# Für „Erneut abgeben erlauben“ und „Abgabe vollständig löschen“. Welche
+   Abgabe gemeint ist, steht in der formaction des Knopfs. #}
+<form id="abgabe-verwalten" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endif %}
 
 {% if nur_bewertung %}
 <a href="{{ url_for('auth.admin_logout') }}" class="btn btn-sm btn-outline-secondary">

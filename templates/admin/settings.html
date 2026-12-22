@@ -144,9 +144,10 @@
     </p>
 
     {% if settings.review_access %}
-    {# formaction statt eigenem Formular: Formulare lassen sich nicht
-       verschachteln, das CSRF-Feld oben gilt so auch für diesen Knopf. #}
-    <button type="submit" formnovalidate formaction="{{ url_for('admin.review_access_off') }}"
+    {# Das Formular dazu steht hinter diesem hier, denn verschachteln lassen
+       sie sich nicht. Gehörte der Knopf zu diesem, löste Enter in einem
+       Textfeld ihn aus statt „Speichern“. #}
+    <button type="submit" form="bewertungszugang-abschalten"
       class="btn btn-sm btn-outline-danger mt-3"
       onclick="return confirm('Bewertungszugang abschalten? Wer damit angemeldet ist, wird abgemeldet.');">
       Bewertungszugang abschalten
@@ -158,6 +159,12 @@
     💾 Speichern
   </button>
 </form>
+
+{% if settings.review_access %}
+<form id="bewertungszugang-abschalten" method="post" action="{{ url_for('admin.review_access_off') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+</form>
+{% endif %}
 
 <!-- Außerhalb des Formulars oben: Diese Knöpfe speichern nichts, sie
      löschen. Was hier liegt, gehört zu keinem einzelnen Wettbewerb - Teams
