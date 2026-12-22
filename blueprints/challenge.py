@@ -436,6 +436,7 @@ def submit_task(task_id):
             Submission.points: None,
             Submission.feedback: None,
             Submission.resubmit_allowed: False,
+            Submission.corrected: True,
         }
         werte.update(eingefrorener_stand(existing, challenge.freeze_point, jetzt))
         umgestellt = Submission.query.filter_by(**bedingung).update(werte)

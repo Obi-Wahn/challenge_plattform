@@ -113,6 +113,7 @@ def sicherung_bauen(challenge, mit_namen, mit_passwoertern=False):
                     "punkte": submission.points,
                     "feedback": submission.feedback or "",
                     "nachreichen_erlaubt": bool(submission.resubmit_allowed),
+                    "korrektur": bool(submission.corrected),
                 }
 
                 pfad = submission.pfad
@@ -453,6 +454,7 @@ def _anlegen(zf, daten, upload_ordner, geschrieben):
             points=punkte,
             feedback=str(eintrag.get("feedback") or "")[:MAX_FEEDBACK] or None,
             resubmit_allowed=bool(eintrag.get("nachreichen_erlaubt")),
+            corrected=bool(eintrag.get("korrektur")),
         ))
         zahlen["abgaben"] += 1
 

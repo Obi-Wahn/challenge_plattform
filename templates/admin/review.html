@@ -114,6 +114,12 @@
                 {%- if submission.abgegeben %}{{ submission.abgegeben.strftime('%H:%M') }} Uhr · {% endif -%}
                 {{ submission.endung }}{% if submission.groesse %}, {{ submission.groesse }}{% endif %}
               </span>
+              {# Ohne Abstand links: Am Handy bricht das Schild um und stünde
+                 sonst knapp versetzt. #}
+              {% if submission.corrected %}
+              <span class="badge border border-info text-info"
+                title="Das Team hat seine erste Datei durch diese ersetzt.">🔁 Korrektur</span>
+              {% endif %}
               {% if submission.resubmit_allowed %}
               <span class="badge bg-info text-dark ms-1">🔓 Korrektur freigegeben</span>
               {% endif %}

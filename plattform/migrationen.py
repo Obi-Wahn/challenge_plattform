@@ -52,6 +52,7 @@ ADDED_COLUMNS = {
     },
     "submissions": {
         "resubmit_allowed": "BOOLEAN DEFAULT 0",
+        "corrected": "BOOLEAN DEFAULT 0",
         "frozen_points": "INTEGER",
         "frozen_timestamp": "DATETIME",
     },

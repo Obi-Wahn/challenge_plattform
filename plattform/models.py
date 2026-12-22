@@ -546,6 +546,10 @@ class Submission(db.Model):
     feedback = db.Column(db.Text, nullable=True)
     # Set by an admin to let the team replace this submission once.
     resubmit_allowed = db.Column(db.Boolean, default=False)
+    # Das Team hat seine erste Datei durch eine neue ersetzt. Nur Ja oder
+    # Nein, fürs Schild „Korrektur“ beim Bewerten - nicht wie oft, wann oder
+    # mit welchen Punkten davor.
+    corrected = db.Column(db.Boolean, default=False)
     # Korrigiert ein Team nach dem Einfrieren eine Abgabe von davor, bleibt
     # hier deren Stand. Die eingefrorene Rangliste zeigt ihn weiter, statt
     # die Punkte am großen Bildschirm verschwinden zu lassen.
