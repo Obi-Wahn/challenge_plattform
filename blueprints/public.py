@@ -1,4 +1,4 @@
-from flask import Blueprint, render_template, request, redirect, url_for
+from flask import Blueprint, jsonify, render_template, request, redirect, url_for
 from plattform.extensions import db, limiter
 from sqlalchemy.exc import IntegrityError
 from plattform.models import Challenge, Settings, Team, MAX_TEAMNAME, MIN_TEAMPASSWORT
@@ -6,6 +6,7 @@ from plattform.scoring import get_standings, get_podium
 from plattform.sitzung import admin_angemeldet, team_abmelden, team_anmelden
 from plattform.network import abtipp_adresse, join_url
 from plattform.protokoll import ereignis
+from blueprints.challenge import seitenstand
 import base64
 import io
 import qrcode
@@ -255,7 +256,22 @@ def scoreboard():
         seconds=seconds,
         aufgabentitel=Settings.get().scoreboard_task_titles,
         eingefroren=eingefroren,
+        stand=seitenstand(challenge),
     )
+
+@public_bp.route("/scoreboard/stand")
+def scoreboard_stand():
+    """Der Stand als JSON, für die Rangliste in der letzten Minute.
+
+    Dann lädt sie sich nicht mehr alle 30 Sekunden neu, muss aber merken,
+    wenn die Lehrkraft pausiert, verlängert oder eine Durchsage schickt.
+    Dieselbe Kennung wie auf der Teamseite, nur ohne Anmeldung: Die Rangliste
+    ist öffentlich, und in der Kennung steht nichts über ein Team.
+    """
+    challenge = Challenge.current()
+    antwort = jsonify({"stand": seitenstand(challenge) if challenge else None})
+    antwort.headers["Cache-Control"] = "no-store"
+    return antwort
 
 def podest_sichtbar(challenge):
     """Ob die Rangliste jetzt zum Siegerpodest wechseln soll.

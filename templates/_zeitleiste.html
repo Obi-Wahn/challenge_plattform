@@ -85,6 +85,17 @@
   const wort = document.getElementById("zeitleiste-wort");
   const neuLaden = document.getElementById("zeitleiste-neu");
 
+  // Sagt der übrigen Seite, wie viel Zeit bis zum Ende bleibt. Zuhören tut
+  // nur die Rangliste, für die letzte Minute auf dem großen Bildschirm
+  // (_countdown_finale.html); vor dem Start ist Warten kein Finale.
+  function melde() {
+    if (zaehltBisZumEnde) {
+      document.dispatchEvent(new CustomEvent("restzeit", {
+        detail: { rest: Math.max(rest, 0), laeuft: laeuftDieUhr },
+      }));
+    }
+  }
+
   function zeichne() {
     // In der Pause bleibt es bei der Zahl vom Server: Dort steht die Uhr,
     // und gezeichnet wird ohnehin nur ein einziges Mal.
@@ -108,6 +119,7 @@
       if (takt) {
         clearInterval(takt);
       }
+      melde();
       return;
     }
 
@@ -125,6 +137,7 @@
     // rot - aber nur vor dem Ende. Vor dem Start ist Warten kein Alarm.
     leiste.classList.toggle("zeitleiste-knapp", zaehltBisZumEnde && rest <= 300);
     leiste.classList.toggle("zeitleiste-gleich", zaehltBisZumEnde && rest <= 60);
+    melde();
   }
 
   zeichne();

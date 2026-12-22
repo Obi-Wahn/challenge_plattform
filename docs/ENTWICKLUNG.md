@@ -255,6 +255,7 @@ pytest -v                              # mit Namen jedes einzelnen Tests
 | `test_challenge_status.py` | geplant / läuft / pausiert / beendet, Restzeiten |
 | `test_dauer_und_pause.py` | Dauer in Minuten, „Jetzt starten“, Pause hält die Uhr an |
 | `test_zeitleiste.py` | die Restzeit-Leiste auf Wettbewerbsseite und Rangliste |
+| `test_countdown_finale.py` | die letzte Minute auf der Rangliste: große Uhr, letzte 10 Sekunden, Ton-Knopf, Nachfragen statt Neuladen |
 | `test_rangliste_einfrieren.py` | die Rangliste vor Schluss einfrieren, von der Einstellung über Pause und Ende bis zum Auflösen |
 | `test_podest_nach_ende.py` | nach dem Ende führt die Rangliste zum Siegerpodest, die ganze Rangliste über den Link darunter |
 | `test_durchsage.py` | Durchsagen an alle Teams, vom Schalter im Formular bis auf Teamseite und Rangliste |

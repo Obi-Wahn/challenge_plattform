@@ -1,0 +1,206 @@
+{# ====== Countdown-Finale auf der Rangliste ======
+
+   Die letzte Minute auf dem großen Bildschirm: Erst wird die Uhr über der
+   Rangliste sehr groß, die letzten zehn Sekunden füllen den Bildschirm und
+   ticken auf Wunsch hörbar.
+
+   Nur auf der Rangliste, nicht auf den Teamseiten: Dort verschöbe eine
+   wachsende Uhr kurz vor Schluss den Abgabeknopf, und viele Geräte piepten
+   leicht versetzt.
+
+   Die Zeit kommt aus der Zeitleiste (_zeitleiste.html), über das Ereignis
+   „restzeit“ - hier wird nicht selbst gezählt.
+#}
+
+{% macro countdown_finale() %}
+<!-- Vorgelesen wird nicht jede Sekunde: Die Uhr in der Zeitleiste steht für
+     Vorleseprogramme weiter da. -->
+<div class="finale" id="finale" aria-hidden="true" hidden>
+  <div class="finale-zahl" id="finale-zahl"></div>
+  <div class="finale-wort" id="finale-wort"></div>
+</div>
+{% endmacro %}
+
+{% macro ton_knopf() %}
+<!-- Ohne JavaScript gibt es keinen Ton, deshalb zeigt den Knopf erst das
+     Skript. Er steht im Kopf der Rangliste, damit er keine Punkte verdeckt. -->
+<button type="button" class="ton-knopf" id="ton-knopf"
+  title="Ton für die letzten 10 Sekunden" hidden></button>
+{% endmacro %}
+
+{% macro countdown_finale_skript(stand, ziel) %}
+<script>
+  (function () {
+    const LETZTE_MINUTE = 60;
+    const LETZTE_SEKUNDEN = 10;
+    // So lange steht „Zeit ist um!“, bevor die Rangliste neu lädt und damit
+    // zum Siegerpodest führt.
+    const NACHKLANG = 8000;
+
+    // ---- Ton ----
+    // Die Töne entstehen im Browser, es gibt keine Tondatei. Aus, bis ihn
+    // jemand an diesem Gerät antippt; die Wahl steht nur in diesem Browser
+    // (localStorage), der Server erfährt nichts davon.
+    const knopf = document.getElementById("ton-knopf");
+    const Klang = window.AudioContext || window.webkitAudioContext;
+    let klang = null;
+
+    function gewaehlt() {
+      try { return localStorage.getItem("ranglisten-ton") === "an"; } catch (e) { return false; }
+    }
+
+    function merke(an) {
+      try {
+        if (an) {
+          localStorage.setItem("ranglisten-ton", "an");
+        } else {
+          localStorage.removeItem("ranglisten-ton");
+        }
+      } catch (e) {}
+    }
+
+    function beschrifte() {
+      // Nach dem automatischen Neuladen kann ein Browser den Ton wieder
+      // sperren, bis jemand die Seite berührt. Dann steht das hier, statt
+      // dass „Ton an“ dasteht und es doch still bleibt.
+      if (!klang) {
+        knopf.innerText = "🔇 Ton aus";
+      } else if (klang.state === "running") {
+        knopf.innerText = "🔊 Ton an";
+      } else {
+        knopf.innerText = "🔔 Für Ton antippen";
+      }
+    }
+
+    function schalteEin() {
+      klang = new Klang();
+      klang.onstatechange = beschrifte;
+      beschrifte();
+    }
+
+    function ton(hoehe, dauer, laut) {
+      if (!klang || klang.state !== "running") {
+        return;
+      }
+      const jetzt = klang.currentTime;
+      const quelle = klang.createOscillator();
+      const pegel = klang.createGain();
+      quelle.type = "triangle";
+      quelle.frequency.value = hoehe;
+      // Weich an- und abschwellen, ein harter Schnitt knackt im Lautsprecher.
+      pegel.gain.setValueAtTime(0.0001, jetzt);
+      pegel.gain.exponentialRampToValueAtTime(laut, jetzt + 0.01);
+      pegel.gain.exponentialRampToValueAtTime(0.0001, jetzt + dauer);
+      quelle.connect(pegel).connect(klang.destination);
+      quelle.start(jetzt);
+      quelle.stop(jetzt + dauer + 0.05);
+    }
+
+    if (Klang) {
+      if (gewaehlt()) {
+        schalteEin();
+      }
+      beschrifte();
+      knopf.hidden = false;
+      knopf.addEventListener("click", async function () {
+        if (klang && klang.state === "running") {
+          klang.onstatechange = null;
+          klang.close();
+          klang = null;
+          merke(false);
+          beschrifte();
+          return;
+        }
+        if (!klang) {
+          schalteEin();
+        }
+        merke(true);
+        await klang.resume();
+        // Zur Probe, damit die Lautstärke nicht erst im Finale auffällt.
+        ton(660, 0.25, 0.35);
+      });
+    }
+
+    // ---- Nachfragen statt Neuladen ----
+    // In der letzten Minute ruht das Neuladen. Pausiert, verlängert oder
+    // beendet die Lehrkraft jetzt, zeigt es sich an der Kennung vom Server,
+    // siehe seitenstand(), und erst dann lädt die Seite neu.
+    const STAND = {{ stand | tojson }};
+    const ZIEL = {{ ziel | tojson }};
+    const TAKT = 3000;
+    let verbleibend = null;
+
+    async function frageNachDemStand() {
+      // Die letzten Augenblicke gehören dem Herunterzählen: Der Server kann
+      // schon „beendet“ sagen, während hier noch die Eins steht.
+      if (verbleibend <= 3) {
+        return;
+      }
+      let daten;
+      try {
+        const antwort = await fetch(ZIEL, { cache: "no-store" });
+        if (!antwort.ok) {
+          return;
+        }
+        daten = await antwort.json();
+      } catch (fehler) {
+        // Kurz kein Netz: Die Uhr läuft weiter, gleich wird wieder gefragt.
+        return;
+      }
+      if (daten.stand !== STAND && verbleibend > 3) {
+        location.reload();
+      }
+    }
+
+    // ---- Anzeige ----
+    const leiste = document.querySelector(".zeitleiste");
+    const kasten = document.getElementById("finale");
+    const zahl = document.getElementById("finale-zahl");
+    const wort = document.getElementById("finale-wort");
+
+    function zeige(text, darunter, ende) {
+      zahl.innerText = text;
+      wort.innerText = darunter;
+      zahl.classList.toggle("finale-ende", ende);
+      kasten.hidden = false;
+      // Der Kopf der Rangliste ist jetzt verdeckt, der Knopf rückt darüber.
+      knopf.classList.add("ton-knopf-finale");
+      // Die Bewegung beginnt nur neu, wenn die Klasse dazwischen weg war.
+      zahl.classList.remove("finale-puls");
+      void zahl.offsetWidth;
+      zahl.classList.add("finale-puls");
+    }
+
+    document.addEventListener("restzeit", function (ereignis) {
+      const vorher = verbleibend;
+      const rest = ereignis.detail.rest;
+      verbleibend = rest;
+      if (rest === vorher || rest > LETZTE_MINUTE) {
+        return;
+      }
+
+      leiste.classList.toggle("zeitleiste-gross", rest > 0);
+
+      // In der Pause steht die Uhr groß da, gezählt wird nicht. Das Neuladen
+      // alle 30 Sekunden läuft dann weiter, gefragt wird trotzdem: Beim
+      // Fortsetzen soll das Finale nicht auf das nächste Neuladen warten.
+      if (vorher === null || vorher > LETZTE_MINUTE) {
+        setInterval(frageNachDemStand, TAKT);
+      }
+      if (!ereignis.detail.laeuft) {
+        return;
+      }
+      finaleLaeuft = true;
+
+      if (rest === 0) {
+        zeige("Zeit ist um!", "Die Abgaben sind geschlossen", true);
+        [523, 659, 784].forEach(function (hoehe) { ton(hoehe, 1.6, 0.2); });
+        setTimeout(function () { location.reload(); }, NACHKLANG);
+      } else if (rest <= LETZTE_SEKUNDEN) {
+        zeige(rest, "Letzte Sekunden zum Abgeben!", false);
+        ton(rest <= 3 ? 880 : 587, 0.22, 0.35);
+      }
+    });
+  })();
+</script>
+{% endmacro %}

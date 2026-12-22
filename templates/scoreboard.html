@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_zeitleiste.html" import zeitleiste, zeitleiste_skript %}
+{% from "_countdown_finale.html" import countdown_finale, countdown_finale_skript, ton_knopf %}
 {% from "_durchsage.html" import durchsage %}
 {% block container_class %}container-fluid px-4{% endblock %}
 {% block content %}
@@ -33,6 +34,7 @@
         <span class="ranglisten-adresse-text">{{ beitritt }}</span>
       </p>
       {% endif %}
+      {% if seconds %}{{ ton_knopf() }}{% endif %}
     </div>
 
     {% if eingefroren %}
@@ -114,14 +116,23 @@
   </div>
 </div>
 
-{% if challenge %}{{ zeitleiste_skript(challenge, status, seconds) }}{% endif %}
+{% if seconds %}{{ countdown_finale() }}{% endif %}
 
 <!-- Auto Refresh alle 30 Sekunden. Ist der Wettbewerb inzwischen vorbei,
-     führt das Neuladen zum Siegerpodest. -->
+     führt das Neuladen zum Siegerpodest. In der letzten Minute ruht es, sonst
+     fiele es mitten ins Herunterzählen; dann fragt das Finale nach dem Stand
+     und lädt am Ende selbst neu. -->
 <script>
+  let finaleLaeuft = false;
   setTimeout(() => {
-    location.reload();
+    if (!finaleLaeuft) {
+      location.reload();
+    }
   }, 30000);
 </script>
+
+<!-- Das Finale hört auf die Uhr, deshalb steht sein Skript vor ihrem. -->
+{% if seconds %}{{ countdown_finale_skript(stand, url_for('public.scoreboard_stand')) }}{% endif %}
+{% if challenge %}{{ zeitleiste_skript(challenge, status, seconds) }}{% endif %}
 
 {% endblock %}
