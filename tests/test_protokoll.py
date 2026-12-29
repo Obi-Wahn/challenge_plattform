@@ -362,7 +362,7 @@ class TestAufbauUndVerwaltung:
         admin.post("/admin/settings", data={
             "csrf_token": csrf_token(admin, "/admin/settings"),
             "site_name": "Coder-Cup",
-            "signature_name": "T. Henze",
+            "signature_name": "K. Wagner",
             "certificate_orientation": "portrait",
         })
 
@@ -372,7 +372,7 @@ class TestAufbauUndVerwaltung:
         assert "Unterschrift" in zeile
         assert "Ausrichtung der Urkunden" in zeile
         # Der Wert selbst gehört nicht in die Datei, nur das geänderte Feld.
-        assert "T. Henze" not in zeile
+        assert "K. Wagner" not in zeile
 
     def test_ungeaenderte_einstellungen_schreiben_keine_zeile(self, admin, protokoll):
         from plattform.models import Settings

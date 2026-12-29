@@ -184,25 +184,116 @@ class Challenge(db.Model):
     # mit dem Download-Ordner des Browsers zurecht, den Ordner im
     # Gruppenlaufwerk kennt es aus dem Unterricht. Leer heißt: kein Hinweis.
     files_folder = db.Column(db.String(MAX_ORDNER), nullable=False, default="")
+    # Der kurze Code in der Adresse des Wettbewerbs, etwa „K7M4“ in
+    # /w/K7M4. Laufen mehrere Wettbewerbe gleichzeitig, kommen die Teams
+    # darüber (oder per QR-Code) direkt in den richtigen. Vergeben wird er
+    # beim Anlegen, siehe _code_vergeben().
+    code = db.Column(db.String(8), nullable=True, unique=True)
+    # Einstellungen, die je Wettbewerb gelten. Leer (None) heißt: Es gilt
+    # der Wert aus den Einstellungen - so bleibt bei einem Bestand aus der
+    # Zeit davor alles, wie es war. Gelesen wird über einstellung().
+    signature_name = db.Column(db.String(100), nullable=True)
+    signature_font = db.Column(db.String(30), nullable=True)
+    certificate_orientation = db.Column(db.String(10), nullable=True)
+    member_names_enabled = db.Column(db.Boolean, nullable=True)
+    scoreboard_task_titles = db.Column(db.Boolean, nullable=True)
+    # Das Passwort für den Bewertungszugang dieses Wettbewerbs, als Hash.
+    # None heißt: Es gilt das aus den Einstellungen (falls dort eines
+    # gesetzt ist). "" heißt: Für diesen Wettbewerb gibt es keinen.
+    review_password_hash = db.Column(db.String(200), nullable=True)
     tasks = db.relationship('Task', backref='challenge', lazy=True, cascade="all, delete-orphan",
                             order_by="(Task.position, Task.id)")
     teams = db.relationship('Team', backref='challenge', lazy=True, cascade="all, delete-orphan")
+    # Wer den Wettbewerb betreut, wenn die Lehrkräfte über die
+    # Schulapp-Zentrale kommen - siehe Beteiligung.
+    beteiligungen = db.relationship('Beteiligung', backref='challenge', lazy=True,
+                                    cascade="all, delete-orphan")
+
+    @classmethod
+    def aktive(cls):
+        """Alle aktivierten Wettbewerbe, in der Reihenfolge des Anlegens.
+
+        Es dürfen mehrere zugleich aktiv sein - etwa wenn zwei Lehrkräfte
+        am selben Vormittag je einen eigenen Wettbewerb laufen lassen.
+        """
+        return cls.query.filter_by(active=True).order_by(cls.id).all()
+
+    @classmethod
+    def nach_code(cls, code):
+        """Der Wettbewerb mit diesem Code, ohne auf die Schreibweise zu achten."""
+        code = "".join(str(code or "").split()).upper()
+        if not code or len(code) > 8:
+            return None
+        return cls.query.filter_by(code=code).first()
 
     @classmethod
     def current(cls):
-        """Der Wettbewerb, auf den sich alles bezieht: der aktivierte.
+        """Der Wettbewerb, auf den sich die Seiten der Teams beziehen.
 
         Ist keiner aktiv, gibt es keinen - auch wenn andere Wettbewerbe
-        angelegt sind. Früher sprang hier der neueste ein. Dann wurde nach
-        dem Löschen des aktiven still irgendein alter zum aktuellen, und
-        eine eingelesene Sicherung stand ohne Aktivieren auf der Startseite.
-        Welcher gilt, entscheidet die Lehrkraft mit „Aktivieren“.
+        angelegt sind. Welcher gilt, entscheidet die Lehrkraft mit
+        „Aktivieren“. Damit eine frische Installation ohne diesen Schritt
+        auskommt, wird ein neu angelegter Wettbewerb von selbst aktiv, wenn
+        gerade keiner aktiv ist - siehe admin.challenge_new.
 
-        Damit eine frische Installation ohne diesen Schritt auskommt, wird
-        ein neu angelegter Wettbewerb von selbst aktiv, wenn gerade keiner
-        aktiv ist - siehe admin.challenge_new.
+        Seit mehrere Wettbewerbe gleichzeitig aktiv sein dürfen, hängt die
+        Antwort an der Anfrage: Ein angemeldetes Team gehört zu seinem
+        Wettbewerb, sonst gilt der, den dieser Browser über seine Adresse
+        (/w/<Code>) oder die Auswahl auf der Startseite gewählt hat. Läuft
+        nur einer, ist es dieser. Laufen mehrere und ist keiner gewählt,
+        gibt es keinen - die Startseite bietet dann die Auswahl an. Siehe
+        plattform/auswahl.py.
         """
-        return cls.query.filter_by(active=True).first()
+        from flask import has_request_context
+        if has_request_context():
+            from plattform.auswahl import wettbewerb_der_anfrage
+            return wettbewerb_der_anfrage()
+        aktive = cls.aktive()
+        return aktive[0] if len(aktive) == 1 else None
+
+    def einstellung(self, feld):
+        """Eine Einstellung, wie sie für diesen Wettbewerb gilt.
+
+        Steht im Wettbewerb nichts, gilt der Wert aus den Einstellungen.
+        """
+        wert = getattr(self, feld)
+        return getattr(Settings.get(), feld) if wert is None else wert
+
+    def review_hash(self):
+        """Der Hash des Passworts, das hier zum Bewerten berechtigt, oder ""."""
+        if self.review_password_hash is None:
+            return Settings.get().review_password_hash or ""
+        return self.review_password_hash
+
+    @property
+    def review_access(self):
+        return bool(self.review_hash())
+
+    @property
+    def review_access_own(self):
+        """Ob der Wettbewerb ein eigenes Passwort zum Bewerten hat."""
+        return bool(self.review_password_hash)
+
+    def set_review_password(self, password):
+        """Eigenes Passwort zum Bewerten, oder mit None abschalten."""
+        from werkzeug.security import generate_password_hash
+        self.review_password_hash = generate_password_hash(password) if password else ""
+
+    def check_review_password(self, password):
+        from werkzeug.security import check_password_hash
+        gespeichert = self.review_hash()
+        if not gespeichert or not password:
+            return False
+        return check_password_hash(gespeichert, password)
+
+    @property
+    def review_token(self):
+        """Wie Settings.review_token, für das Passwort, das hier gilt."""
+        gespeichert = self.review_hash()
+        if not gespeichert:
+            return ""
+        import hashlib
+        return hashlib.sha256(f"{self.id}:{gespeichert}".encode()).hexdigest()[:32]
 
     @property
     def reference_time(self):
@@ -510,6 +601,42 @@ class Task(db.Model):
                     .filter(cls.challenge_id == challenge_id).scalar())
         return (hoechste or 0) + 1
 
+# Buchstaben und Ziffern für den Code eines Wettbewerbs. Ohne 0/O, 1/I/L
+# und 5/S, die sich am Beamer und in Kinderhandschrift verwechseln lassen.
+CODE_ZEICHEN = "ABCDEFGHJKMNPQRTUVWXYZ2346789"
+CODE_LAENGE = 4
+
+
+def neuer_code(vergeben):
+    """Ein Code, der noch in keinem Wettbewerb steht."""
+    while True:
+        code = "".join(secrets.choice(CODE_ZEICHEN) for _ in range(CODE_LAENGE))
+        if code not in vergeben:
+            return code
+
+
+from sqlalchemy import event as _event  # noqa: E402
+
+
+@_event.listens_for(Challenge, "before_insert")
+def _code_vergeben(mapper, connection, challenge):
+    if not challenge.code:
+        vorhandene = {zeile[0] for zeile in connection.execute(
+            Challenge.__table__.select().with_only_columns(Challenge.code))}
+        challenge.code = neuer_code(vorhandene)
+
+
+# Neue Dateien eines Wettbewerbs liegen in einem eigenen Ordner unter
+# uploads/: wettbewerbe/<Nummer>/<Team>/… und wettbewerbe/<Nummer>/startdateien/…
+# Ältere Dateien bleiben, wo sie sind; in der Datenbank steht ja ihr Ablageort.
+WETTBEWERBSORDNER = "wettbewerbe"
+
+
+def wettbewerbsordner(challenge_id):
+    """Der Ordner eines Wettbewerbs unter uploads/."""
+    return os.path.join(current_app.config["UPLOAD_FOLDER"], WETTBEWERBSORDNER, str(challenge_id))
+
+
 def abgabe_pfad(ablage):
     """Wo die Datei einer Abgabe auf der Platte liegt.
 
@@ -572,6 +699,38 @@ class Submission(db.Model):
         """
         zeit = self.timestamp.isoformat() if self.timestamp else ""
         return f"{self.filename}|{zeit}"
+
+class Lehrkraft(db.Model):
+    """Ein Konto der Schulapp-Zentrale, das den Wettbewerb schon geöffnet hat.
+
+    Die Zentrale schickt bei jeder Anmeldung Konto, Name und Rolle mit. Hier
+    stehen sie, damit der Wettbewerb beim Teilen weiß, wen es gibt, und
+    damit auf der Auswahl der Name der Lehrkraft steht. Ohne Zentrale bleibt
+    die Tabelle leer.
+    """
+    __tablename__ = 'lehrkraefte'
+    konto = db.Column(db.String(40), primary_key=True)
+    name = db.Column(db.String(100), nullable=False, default="")
+    rolle = db.Column(db.String(20), nullable=False, default="lehrkraft")
+    zuletzt = db.Column(db.DateTime, nullable=True, default=datetime.now)
+
+
+class Beteiligung(db.Model):
+    """Ein Konto der Zentrale, das einen Wettbewerb betreut.
+
+    Genau eines ist der Besitzer: Er hat ihn angelegt (oder bekommen) und
+    darf ihn löschen, teilen und weitergeben. Alle anderen betreuen ihn
+    gleichberechtigt mit. Wer nicht beteiligt ist, sieht den Wettbewerb in
+    der Verwaltung nicht.
+    """
+    __tablename__ = 'beteiligungen'
+    id = db.Column(db.Integer, primary_key=True)
+    challenge_id = db.Column(db.Integer, db.ForeignKey('challenges.id'), nullable=False)
+    konto = db.Column(db.String(40), nullable=False)
+    besitzer = db.Column(db.Boolean, nullable=False, default=False)
+
+    __table_args__ = (db.UniqueConstraint('challenge_id', 'konto', name='_beteiligung_uc'),)
+
 
 STANDARDGRUSS = "Schön, dass ihr dabei seid!"
 

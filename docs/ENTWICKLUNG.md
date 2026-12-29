@@ -293,7 +293,9 @@ pytest -v                              # mit Namen jedes einzelnen Tests
 | `test_zeichen.py` | bunte Zeichen tragen den Zusatz, der sie auch unter Windows bunt zeigt; Mülleimer und Pause bleiben überall Umriss |
 | `test_favicon.py` | Zeichen im Browser-Tab und in der Leiste, liegt selbst in static/ |
 | `test_fusszeile.py` | Name in der Fußzeile, Jury-Anmeldung, Link auf das Repository |
-| `test_admin.py` | Steuerzentrale, Wettbewerbs-Seite, Beenden, Aktivieren |
+| `test_admin.py` | Steuerzentrale, Wettbewerbs-Seite, Beenden, Aktivieren, Deaktivieren |
+| `test_mehrere_wettbewerbe.py` | mehrere Wettbewerbe gleichzeitig: Code und Adresse /w/<Code>, Auswahl auf der Startseite, Rangliste, Einstellungen, Bewertungszugang und Ordner je Wettbewerb |
+| `test_zentrale.py` | Anmeldung über die Schulapp-Zentrale mit Einmal-Schlüssel, eigene und geteilte Wettbewerbe, Besitzer, Notzugang mit dem Admin-Passwort |
 | `test_fehlerseiten.py` | eigene deutsche Seiten für 400/403/404/413/429/500 |
 
 **Betrieb und Werkzeuge**

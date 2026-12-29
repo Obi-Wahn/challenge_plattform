@@ -49,6 +49,7 @@ from plattform.models import (Challenge, Submission, Task, Team, ablage_von, for
 from plattform.task_exchange import MAX_TASKS  # dieselbe Grenze wie beim Einlesen von Aufgaben
 from plattform.task_rules import clean_task_values
 from plattform.uploads import abgelegter_dateiname, startdatei_ablegen
+from plattform.models import WETTBEWERBSORDNER
 
 FORMAT_NAME = "coding-wettbewerb-sicherung"
 FORMAT_VERSION = 1
@@ -439,7 +440,7 @@ def _anlegen(zf, daten, upload_ordner, geschrieben):
             # Die Spalte darf nicht leer sein. Ein Pfad, unter dem nichts
             # liegt, verhält sich wie eine Abgabe, deren Datei verloren ging:
             # Punkte und Feedback bleiben, der Download meldet „nicht da“.
-            pfad = os.path.join(upload_ordner, str(team.id),
+            pfad = os.path.join(upload_ordner, WETTBEWERBSORDNER, str(team.challenge_id), str(team.id),
                                 f"task_{task.id}_fehlt{task.allowed_extension}")
 
         punkte = _ganzzahl(eintrag.get("punkte"))
@@ -484,7 +485,7 @@ def _datei_auspacken(zf, name, namen_in_zip, upload_ordner, team, task, geschrie
     # eine Abgabe, die sie früher verloren hatte, bekommt sie hier zurück.
     dateiname = abgelegter_dateiname(dateiname, task.allowed_extension)
 
-    ordner = os.path.join(upload_ordner, str(team.id))
+    ordner = os.path.join(upload_ordner, WETTBEWERBSORDNER, str(team.challenge_id), str(team.id))
     os.makedirs(ordner, exist_ok=True)
     pfad = os.path.join(ordner, f"task_{task.id}_{dateiname}")
 

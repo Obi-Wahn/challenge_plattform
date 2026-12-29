@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{# Laufen mehrere Wettbewerbe gleichzeitig, wählt hier jedes Team zuerst
+   seinen. Schneller geht es über die eigene Adresse des Wettbewerbs
+   (/w/<Code>) oder seinen QR-Code, den die Lehrkraft am Beamer zeigt. #}
+{% block content %}
+
+<div class="row justify-content-center">
+  <div class="col-lg-8 col-xl-7">
+
+    <h1 class="h2 text-center mb-2">🏁 Welcher Wettbewerb?</h1>
+    <p class="text-secondary text-center mb-4">
+      Gerade laufen mehrere Wettbewerbe. Tippt auf euren – oder scannt den QR-Code, den
+      eure Lehrkraft zeigt.
+    </p>
+
+    {% if fehler %}
+    <div class="alert alert-warning" role="alert">{{ fehler }}</div>
+    {% endif %}
+
+    {% if wettbewerbe %}
+    <div class="d-grid gap-3">
+      {% for c in wettbewerbe %}
+      <a class="event-card auswahl-eintrag text-decoration-none"
+        href="{{ url_for('public.wettbewerb_adresse', code=c.code, weiter=weiter) }}">
+        <span class="h4 d-block mb-1 text-light">{{ c.title }}</span>
+        {% if c.tagline %}<span class="d-block text-secondary">{{ c.tagline }}</span>{% endif %}
+        {% if betreuende[c.id] %}
+        <span class="d-block text-secondary small mt-1">👤 {{ betreuende[c.id] | join(", ") }}</span>
+        {% endif %}
+        <span class="d-block text-secondary small mt-1">Code {{ c.code }}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="event-card text-center">
+      <p class="text-secondary mb-0">Gerade ist kein Wettbewerb aktiv.</p>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+
+{% endblock %}

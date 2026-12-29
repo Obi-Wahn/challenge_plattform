@@ -4,7 +4,12 @@
 <a href="{{ url_for('admin.dashboard') }}" class="text-secondary small text-decoration-none">
   ← zurück zur Steuerzentrale
 </a>
-<h1 class="mb-4 mt-1">⚙️ Einstellungen</h1>
+<h1 class="mb-2 mt-1">⚙️ Einstellungen</h1>
+<p class="text-secondary mb-4">
+  Die Werte hier gelten für alle Wettbewerbe. Jeder Wettbewerb kann Rangliste, Urkunden
+  und den Zugang zum Bewerten auf seiner Seite unter <strong>Rangliste &amp; Urkunden</strong>
+  selbst einstellen – dann gilt dort der eigene Wert.
+</p>
 
 <form method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -530,6 +530,11 @@ def build_certificates_for(challenge, entries, task_count):
     from plattform.models import Settings, event_branding
 
     settings = Settings.get()
+
+    def wert(feld):
+        # Je Wettbewerb einstellbar, sonst gilt der Wert aus den Einstellungen.
+        return challenge.einstellung(feld) if challenge else getattr(settings, feld)
+
     # Der Name kommt vom Wettbewerb selbst, nicht aus den Einstellungen: Eine
     # nachgereichte Urkunde soll den Namen tragen, unter dem der Wettbewerb
     # damals lief, auch wenn inzwischen ein anderer aktiv ist.
@@ -538,7 +543,7 @@ def build_certificates_for(challenge, entries, task_count):
         entries,
         task_count,
         date_text=urkundendatum(challenge),
-        signature_name=settings.signature_name,
-        signature_font_key=settings.signature_font,
-        orientation_key=settings.certificate_orientation
+        signature_name=wert("signature_name"),
+        signature_font_key=wert("signature_font"),
+        orientation_key=wert("certificate_orientation")
     )

@@ -31,6 +31,9 @@ def team_anmelden(team):
     session["team_id"] = team.id
     session["team_name"] = team.name
     session["team_uid"] = team.uid
+    # Auch nach dem Abmelden bleibt der Browser bei diesem Wettbewerb.
+    from plattform.auswahl import wettbewerb_waehlen
+    wettbewerb_waehlen(team.challenge)
 
 
 def team_abmelden():
@@ -114,18 +117,52 @@ def admin_angemeldet():
 
 # ------------------------------------------------------- Bewertungszugang
 
-def bewertung_anmelden(settings):
+def bewertung_anmelden(challenge):
     """Merkt sich im Browser, dass hier jemand zum Bewerten angemeldet ist.
 
-    Gespeichert wird das Kennzeichen des gerade gültigen Passworts, siehe
-    Settings.review_token. Ein Name oder sonst etwas über die Person steht
-    nicht darin: Der Zugang ist ein gemeinsamer, kein persönlicher.
+    Mit dem eigenen Passwort eines Wettbewerbs gilt der Zugang für genau
+    diesen (challenge). Mit dem gemeinsamen Passwort aus den Einstellungen
+    (challenge None) gilt er wie bisher für den aktiven Wettbewerb, der kein
+    eigenes hat. Gespeichert wird das Kennzeichen des Passworts, siehe
+    review_token. Ein Name oder sonst etwas über die Person steht nicht
+    darin: Der Zugang ist ein gemeinsamer, kein persönlicher.
     """
-    session["bewertung"] = settings.review_token
+    from plattform.models import Settings
+    if challenge is None:
+        session["bewertung"] = {"w": 0, "t": Settings.get().review_token}
+    else:
+        session["bewertung"] = {"w": challenge.id, "t": challenge.review_token}
 
 
 def bewertung_abmelden():
     session.pop("bewertung", None)
+
+
+def _bewertung():
+    """(gültig, Wettbewerb) der Anmeldung zum Bewerten."""
+    from plattform.models import Challenge, Settings
+
+    eintrag = session.get("bewertung")
+    if not eintrag:
+        return False, None
+    if not isinstance(eintrag, dict) or not isinstance(eintrag.get("w"), int) or not eintrag.get("t"):
+        bewertung_abmelden()
+        return False, None
+
+    if eintrag["w"] == 0:
+        if eintrag["t"] != Settings.get().review_token:
+            bewertung_abmelden()
+            return False, None
+        for challenge in Challenge.aktive():
+            if challenge.review_password_hash is None:
+                return True, challenge
+        return True, None
+
+    challenge = db.session.get(Challenge, eintrag["w"])
+    if challenge is None or eintrag["t"] != challenge.review_token:
+        bewertung_abmelden()
+        return False, None
+    return True, challenge
 
 
 def bewertung_angemeldet():
@@ -135,12 +172,9 @@ def bewertung_angemeldet():
     Zugang abgeschaltet hat. Sonst wird sie hier geräumt - wie bei den Teams,
     damit eine alte Anmeldung nicht auf jeder Seite wieder hochkommt.
     """
-    kennzeichen = session.get("bewertung")
-    if not kennzeichen:
-        return False
+    return _bewertung()[0]
 
-    from plattform.models import Settings
-    if kennzeichen != Settings.get().review_token:
-        bewertung_abmelden()
-        return False
-    return True
+
+def bewertungs_wettbewerb():
+    """Der Wettbewerb, den der Zugang zum Bewerten gerade meint, oder None."""
+    return _bewertung()[1]

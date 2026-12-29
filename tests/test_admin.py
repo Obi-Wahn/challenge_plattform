@@ -314,7 +314,9 @@ class TestAktivieren:
 
         assert admin.get(f"/admin/challenge/{challenge.id}/activate").status_code == 405
 
-    def test_aktivieren_macht_ihn_zum_aktuellen(self, admin, make_challenge, database):
+    def test_aktivieren_laesst_den_anderen_aktiv(self, admin, make_challenge, database):
+        # Mehrere Lehrkräfte können je einen eigenen Wettbewerb laufen lassen:
+        # Aktivieren nimmt den anderen nicht mehr vom Netz.
         from plattform.models import Challenge
 
         alt = make_challenge(title="Alt", active=True)
@@ -322,9 +324,20 @@ class TestAktivieren:
 
         aktion(admin, f"/admin/challenge/{neu.id}/activate")
 
+        assert [c.id for c in Challenge.aktive()] == [alt.id, neu.id]
+
+    def test_aktivieren_ohne_anderen_macht_ihn_zum_aktuellen(self, admin, make_challenge):
+        from plattform.models import Challenge
+
+        neu = make_challenge(title="Neu", active=False)
+        aktion(admin, f"/admin/challenge/{neu.id}/activate")
         assert Challenge.current().id == neu.id
-        database.session.refresh(alt)
-        assert alt.active is False
+
+    def test_deaktivieren(self, admin, make_challenge, database):
+        challenge = make_challenge(title="Weg", active=True)
+        aktion(admin, f"/admin/challenge/{challenge.id}/deactivate")
+        database.session.refresh(challenge)
+        assert challenge.active is False
 
 
 class TestRuecksprung:
@@ -674,7 +687,7 @@ class TestKeineCountdownSeite:
 
         html = admin.get(f"/admin/wettbewerb/{alt.id}").get_data(as_text=True)
 
-        assert "nicht der aktive Wettbewerb" in html
+        assert "Dieser Wettbewerb ist nicht aktiv" in html
         assert "Countdown" not in html
 
     def test_das_formular_erklaert_die_startzeit_ueber_die_restzeit_leiste(

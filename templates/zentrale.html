@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{# Hierher schickt die Schulapp-Zentrale eine Lehrkraft, mit dem
+   Einmal-Schlüssel hinter dem # der Adresse. Der Server sieht ihn so nicht
+   (auch nicht im Protokoll); das Skript liest ihn und schickt ihn per POST. #}
+{% block content %}
+
+<div class="row justify-content-center text-center">
+  <div class="col-md-6">
+    <form method="post" id="zentrale-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="schluessel" id="zentrale-schluessel">
+    </form>
+
+    <div class="event-card" id="zentrale-warten"{% if fehler %} hidden{% endif %}>
+      <p class="mb-0">Anmeldung über die Schulapp-Zentrale …</p>
+    </div>
+
+    <div class="event-card" id="zentrale-fehler"{% if not fehler %} hidden{% endif %}>
+      <h2 class="h4 mb-3">Anmeldung hat nicht geklappt</h2>
+      <p class="text-secondary">
+        {% if mit_zentrale %}
+        Der Schlüssel aus der Zentrale ist abgelaufen oder wurde schon benutzt. Öffne den
+        Wettbewerb bitte noch einmal über die Zentrale.
+        {% else %}
+        Der Wettbewerb läuft gerade ohne Schulapp-Zentrale. Melde dich mit dem
+        Admin-Passwort an.
+        {% endif %}
+      </p>
+      <a href="{{ url_for('auth.admin_login') }}" class="btn btn-outline-light">Zur Anmeldung</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    var treffer = /[#&]zentrale=([^&]+)/.exec(location.hash || "");
+    // Den Schlüssel gleich aus der Adresse nehmen: Er soll weder im Verlauf
+    // stehen noch beim Neuladen ein zweites Mal geschickt werden.
+    try { history.replaceState(null, "", location.pathname); } catch (e) {}
+    if (!treffer) {
+      document.getElementById("zentrale-warten").hidden = true;
+      document.getElementById("zentrale-fehler").hidden = false;
+      return;
+    }
+    if (document.getElementById("zentrale-fehler").hidden === false) return;
+    document.getElementById("zentrale-schluessel").value = decodeURIComponent(treffer[1]);
+    document.getElementById("zentrale-form").submit();
+  })();
+</script>
+
+{% endblock %}

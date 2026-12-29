@@ -222,7 +222,8 @@ class TestHinUndZurueck:
         assert abgabe.feedback == "Schön gelöst"
         assert abgabe.timestamp == datetime(2026, 9, 1, 8, 40)
         assert abgabe.pfad.startswith(
-            os.path.join(flask_app.config["UPLOAD_FOLDER"], str(blitz.id)))
+            os.path.join(flask_app.config["UPLOAD_FOLDER"], "wettbewerbe",
+                         str(blitz.challenge_id), str(blitz.id)))
         with open(abgabe.pfad, "rb") as f:
             assert f.read() == b"scratch-blitz"
 
@@ -344,7 +345,8 @@ class TestEinlesenPrueft:
         einlesen(admin, zip_aus(daten, {"../../boese.py": b"x"}))
 
         abgabe = Submission.query.one()
-        ordner = os.path.join(flask_app.config["UPLOAD_FOLDER"], str(abgabe.team_id))
+        ordner = os.path.join(flask_app.config["UPLOAD_FOLDER"], "wettbewerbe",
+                              str(abgabe.team.challenge_id), str(abgabe.team_id))
         assert os.path.dirname(abgabe.pfad) == ordner
         assert os.path.basename(abgabe.pfad) == f"task_{abgabe.task_id}_boese.py"
         assert not os.path.exists(os.path.join(flask_app.config["UPLOAD_FOLDER"],
