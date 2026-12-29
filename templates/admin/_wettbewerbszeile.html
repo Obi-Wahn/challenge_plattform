@@ -10,6 +10,9 @@
        Wettbewerb. „pausiert" und „geplant" bleiben - das will man wissen,
        bevor man einen aktiviert. Beendete stehen unter ihrer eigenen
        Überschrift und brauchen dort kein Abzeichen. #}
+    {% if c.active %}
+    <span class="badge bg-success">🟢 aktiv</span>
+    {% endif %}
     {% if c.paused %}
     <span class="badge bg-warning text-dark">⏸ pausiert</span>
     {% elif c.status() == "upcoming" %}
@@ -28,7 +31,11 @@
   <div class="d-flex gap-2 flex-wrap">
     {# Ist gar keiner aktiv, lässt sich auch ein beendeter wieder aktivieren -
        etwa, um nach dem Löschen des aktiven seine Rangliste zu zeigen. #}
-    {% if c.status() != "finished" or not challenge %}
+    {% if c.active %}
+    <a href="{{ url_for('admin.dashboard', wettbewerb=c.id) }}" class="btn btn-outline-primary btn-sm">
+      🎛️ Hier steuern
+    </a>
+    {% elif c.status() != "finished" or not challenge %}
     <form method="post" action="{{ url_for('admin.challenge_activate', cid=c.id) }}">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next" value="{{ url_for('admin.dashboard') }}">

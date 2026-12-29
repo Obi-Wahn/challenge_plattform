@@ -1,9 +1,10 @@
 from flask import Blueprint, jsonify, render_template, request, redirect, url_for
 from plattform.extensions import db, limiter
 from sqlalchemy.exc import IntegrityError
-from plattform.models import Challenge, Settings, Team, MAX_TEAMNAME, MIN_TEAMPASSWORT
+from plattform.models import Challenge, Team, MAX_TEAMNAME, MIN_TEAMPASSWORT
 from plattform.scoring import get_standings, get_podium
-from plattform.sitzung import admin_angemeldet, team_abmelden, team_anmelden
+from plattform.sitzung import admin_angemeldet, angemeldetes_team, team_abmelden, team_anmelden
+from plattform.auswahl import auswahl_noetig, wettbewerb_waehlen
 from plattform.network import abtipp_adresse, join_url
 from plattform.protokoll import ereignis
 from blueprints.challenge import seitenstand
@@ -91,16 +92,90 @@ def generate_qr_code(adresse):
     qr_img.save(buffer, format="PNG")
     return base64.b64encode(buffer.getvalue()).decode("ascii")
 
+def beitritts_url(challenge):
+    """Die Adresse, unter der Teams diesem Wettbewerb beitreten.
+
+    Läuft nur ein Wettbewerb, ist es die Startseite wie bisher. Laufen
+    mehrere, hängt sein Code daran (/w/<Code>): Wer sie abtippt oder den
+    QR-Code scannt, landet gleich im richtigen statt in der Auswahl.
+    """
+    adresse = join_url(request.host_url)
+    if challenge and challenge.code and len(Challenge.aktive()) > 1:
+        adresse = adresse.rstrip("/") + url_for("public.wettbewerb_adresse", code=challenge.code)
+    return adresse
+
+
+def auswahl_seite(fehler=None, weiter=None):
+    """Die Auswahl, wenn mehrere Wettbewerbe laufen und keiner gewählt ist."""
+    from plattform.beteiligung import betreuende
+    aktive = Challenge.aktive()
+    return render_template("auswahl.html", wettbewerbe=aktive, fehler=fehler, weiter=weiter,
+                           betreuende={c.id: betreuende(c) for c in aktive}), (404 if fehler else 200)
+
+
+@public_bp.route("/w/<code>")
+def wettbewerb_adresse(code):
+    """Die eigene Adresse eines Wettbewerbs: wählt ihn für diesen Browser.
+
+    Steht auf der Startseite und im QR-Code, sobald mehrere Wettbewerbe
+    laufen, und in der Verwaltung jedes Wettbewerbs. Ein Team, das noch für
+    einen anderen Wettbewerb angemeldet ist, wird dabei abgemeldet - es hat
+    sich ja gerade für einen anderen entschieden.
+    """
+    challenge = Challenge.nach_code(code)
+    if challenge is None or not challenge.active:
+        return auswahl_seite(fehler="Diesen Wettbewerb gibt es nicht, oder er ist gerade "
+                                    "nicht aktiv. Fragt eure Lehrkraft nach der Adresse.")
+
+    team = angemeldetes_team(Challenge.current())
+    if team is not None and team.challenge_id != challenge.id:
+        team_abmelden()
+    wettbewerb_waehlen(challenge)
+
+    weiter = request.args.get("weiter")
+    if weiter == "anmelden":
+        return redirect(url_for("public.login"))
+    if weiter == "rangliste":
+        return redirect(url_for("public.scoreboard"))
+    if weiter == "siegerehrung":
+        return redirect(url_for("public.siegerehrung"))
+    if angemeldetes_team(challenge):
+        return redirect(url_for("challenge.view"))
+    return redirect(url_for("public.index"))
+
+
+@public_bp.route("/w/<code>/rangliste")
+def wettbewerb_rangliste(code):
+    return redirect(url_for("public.wettbewerb_adresse", code=code, weiter="rangliste"))
+
+
+@public_bp.route("/w/<code>/siegerehrung")
+def wettbewerb_siegerehrung(code):
+    return redirect(url_for("public.wettbewerb_adresse", code=code, weiter="siegerehrung"))
+
+
+@public_bp.route("/wettbewerbe")
+def wettbewerbe():
+    """Alle laufenden Wettbewerbe zur Auswahl, auch wenn schon einer gewählt ist."""
+    return auswahl_seite()
+
+
 @public_bp.route("/", methods=["GET", "POST"])
 def index():
+    challenge = Challenge.current()
+
+    # Laufen mehrere Wettbewerbe und hat dieser Browser noch keinen gewählt,
+    # fragt die Startseite zuerst, welcher es sein soll.
+    if auswahl_noetig():
+        return auswahl_seite()
+
     # Dieselbe Adresse steckt im QR-Code und steht zum Abtippen darüber:
     # An einem normalen PC nützt ein QR-Code nichts. Zum Abtippen fehlt nur
     # der Schrägstrich am Ende, siehe abtipp_adresse().
-    adresse = join_url(request.host_url)
+    adresse = beitritts_url(challenge)
     beitritt = abtipp_adresse(adresse)
     qr_code_data = generate_qr_code(adresse)
-
-    challenge = Challenge.current()
+    mehrere = len(Challenge.aktive()) > 1
 
     # Steht hier ein Satz, ist die Anmeldung zu und er sagt, warum - siehe
     # Challenge.accepts_registrations. None heißt offen.
@@ -124,7 +199,7 @@ def index():
         def mit_fehler(text):
             return render_template("index.html", error=text,
                                    qr_code_data=qr_code_data, beitritt=beitritt,
-                                   anmeldung_zu=anmeldung_zu,
+                                   anmeldung_zu=anmeldung_zu, mehrere=mehrere,
                                    anmelden_offen=challenge is not None)
 
         if not challenge:
@@ -177,7 +252,7 @@ def index():
         return redirect(url_for("challenge.view"))
 
     return render_template("index.html", qr_code_data=qr_code_data, beitritt=beitritt,
-                           anmeldung_zu=anmeldung_zu,
+                           anmeldung_zu=anmeldung_zu, mehrere=mehrere,
                            # Ohne aktiven Wettbewerb führt „Hier anmelden“
                            # ins Leere - der Link fällt dann weg.
                            anmelden_offen=challenge is not None)
@@ -190,6 +265,8 @@ def login():
     # Teams gehören zu einem Wettbewerb. Ist keiner aktiv, gibt es nichts,
     # wofür man sich anmelden könnte - das sagt die Seite, statt ein Formular
     # anzubieten, das nur mit „Ungültiger Teamname oder Passwort“ endet.
+    if auswahl_noetig():
+        return auswahl_seite(weiter="anmelden")
     if Challenge.current() is None:
         return render_template("login.html", kein_wettbewerb=KEIN_AKTIVER)
 
@@ -222,9 +299,11 @@ def scoreboard():
 
     # Dieselbe Adresse wie groß auf der Startseite, klein neben dem Titel:
     # für Teams, die später dazukommen oder die Seite geschlossen haben.
-    beitritt = abtipp_adresse(join_url(request.host_url))
+    beitritt = abtipp_adresse(beitritts_url(challenge))
 
     if not challenge:
+        if auswahl_noetig():
+            return auswahl_seite(weiter="rangliste")
         return render_template("scoreboard.html", challenge=None, beitritt=beitritt)
 
     # Ist der Wettbewerb vorbei, führt die Rangliste zum Siegerpodest - die
@@ -254,7 +333,7 @@ def scoreboard():
         teams=standings,
         status=status,
         seconds=seconds,
-        aufgabentitel=Settings.get().scoreboard_task_titles,
+        aufgabentitel=challenge.einstellung("scoreboard_task_titles"),
         eingefroren=eingefroren,
         stand=seitenstand(challenge),
     )
@@ -293,6 +372,8 @@ def siegerehrung():
     challenge = Challenge.current()
 
     if not challenge:
+        if auswahl_noetig():
+            return auswahl_seite(weiter="siegerehrung")
         return render_template("siegerehrung.html", challenge=None, podium=[])
 
     # Solange die Rangliste eingefroren ist, sieht nur die angemeldete

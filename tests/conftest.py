@@ -179,6 +179,9 @@ def logged_in_team(flask_app, make_team):
     def _login(challenge, name="Team Blitz", password="geheim"):
         team = make_team(challenge, name=name, password=password)
         client = flask_app.test_client()
+        # Laufen mehrere Wettbewerbe, wählt der Browser seinen zuerst - wie
+        # ein Team, das den QR-Code des Wettbewerbs scannt.
+        client.get(f"/w/{challenge.code}")
         response = client.post("/login", data={
             "csrf_token": csrf_token(client, "/login"),
             "team": name,

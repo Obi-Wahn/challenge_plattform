@@ -1,7 +1,7 @@
 from flask import (Blueprint, render_template, request, redirect, url_for,
-                   abort, current_app, send_file, flash, jsonify)
+                   abort, send_file, flash, jsonify)
 from plattform.extensions import db
-from plattform.models import (Challenge, Task, Submission, Settings, MAX_MEMBERS, ablage_von,
+from plattform.models import (Challenge, Task, Submission, MAX_MEMBERS, ablage_von, wettbewerbsordner,
                     MAX_MEMBER_TEXT_LENGTH, format_member_names, parse_member_names)
 from plattform.sitzung import angemeldetes_team
 from plattform.uploads import abgelegter_dateiname, safe_name, zum_loeschen_vormerken
@@ -210,7 +210,7 @@ def view():
         seconds=seconds,
         team=team.name,
         team_id=team.id,
-        member_names_enabled=Settings.get().member_names_enabled,
+        member_names_enabled=challenge.einstellung("member_names_enabled"),
         member_names_text=team.member_names or "",
         member_list=team.member_list,
         members_approved=team.members_approved,
@@ -264,7 +264,7 @@ def team_members():
 
     # Ohne Freigabe der Lehrkraft gibt es das Feld gar nicht - dann ist auch
     # ein von Hand abgeschicktes Formular nichts, was hier ankommen soll.
-    if not Settings.get().member_names_enabled:
+    if not challenge.einstellung("member_names_enabled"):
         abort(403)
 
     namen = parse_member_names(request.form.get("member_names"))
@@ -443,7 +443,8 @@ def submit_task(task_id):
         )
 
     filename = abgelegter_dateiname(file.filename, task.allowed_extension)
-    team_folder = os.path.join(current_app.config["UPLOAD_FOLDER"], str(team_id))
+    # Neue Abgaben liegen im Ordner ihres Wettbewerbs, siehe wettbewerbsordner().
+    team_folder = os.path.join(wettbewerbsordner(task.challenge_id), str(team_id))
     os.makedirs(team_folder, exist_ok=True)
     
     filepath = os.path.join(team_folder, f"task_{task_id}_{filename}")

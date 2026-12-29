@@ -37,6 +37,13 @@ ADDED_COLUMNS = {
         "announcement_at": "DATETIME",
         "self_correction": "BOOLEAN NOT NULL DEFAULT 1",
         "files_folder": "VARCHAR(300) NOT NULL DEFAULT ''",
+        "code": "VARCHAR(8)",
+        "signature_name": "VARCHAR(100)",
+        "signature_font": "VARCHAR(30)",
+        "certificate_orientation": "VARCHAR(10)",
+        "member_names_enabled": "BOOLEAN",
+        "scoreboard_task_titles": "BOOLEAN",
+        "review_password_hash": "VARCHAR(200)",
     },
     "teams": {
         "member_names": "TEXT",
@@ -274,6 +281,10 @@ def gedeuteter_ablageort(gespeichert):
     """
     if not gespeichert or ABLAGE.fullmatch(gespeichert):
         return None
+    # Der Ordner je Wettbewerb (wettbewerbe/<Nummer>/<Team>/<Datei>) ist schon
+    # ein Ablageort unter uploads/ und bleibt, wie er ist.
+    if gespeichert.startswith("wettbewerbe/"):
+        return None
     teile = [teil for teil in re.split(r"[/\\]", gespeichert) if teil]
     if len(teile) < 2 or not teile[-2].isdigit():
         return None
@@ -338,6 +349,32 @@ def ensure_active_challenge():
                     "Aktivierung: „%s“ (#%s)", neuester.title, neuester.id)
 
 
+def ensure_challenge_codes():
+    """Gibt Wettbewerben aus der Zeit davor ihren Code für die Adresse /w/<Code>.
+
+    Dazu kommt ein eindeutiger Index: SQLite legt ihn beim Ergänzen der
+    Spalte nicht selbst an.
+    """
+    from sqlalchemy import inspect, text
+
+    from plattform.models import neuer_code
+
+    if "challenges" not in set(inspect(db.engine).get_table_names()):
+        return
+
+    with db.engine.begin() as conn:
+        zeilen = conn.execute(text("SELECT id, code FROM challenges")).all()
+        vergeben = {code for _nummer, code in zeilen if code}
+        for nummer, code in zeilen:
+            if not code:
+                code = neuer_code(vergeben)
+                vergeben.add(code)
+                conn.execute(text("UPDATE challenges SET code = :code WHERE id = :id"),
+                             {"code": code, "id": nummer})
+        conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_challenges_code "
+                          "ON challenges (code)"))
+
+
 def run_startup_migrations():
     """Alle Änderungen am Bestand, in der Reihenfolge, in der sie laufen müssen.
 
@@ -357,3 +394,4 @@ def run_startup_migrations():
     ensure_team_uids()
     ensure_relative_upload_paths()
     ensure_active_challenge()
+    ensure_challenge_codes()

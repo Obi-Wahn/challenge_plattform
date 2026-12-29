@@ -53,14 +53,15 @@ def umgezogen(flask_app, tmp_path, monkeypatch):
 class TestAblageort:
     def test_in_der_datenbank_steht_nur_der_teil_unter_uploads(self, abgabe):
         _challenge, team, eintrag = abgabe
-        assert eintrag.filename == f"{team.id}/task_{eintrag.task_id}_loesung.sb3"
+        assert eintrag.filename == (f"wettbewerbe/{team.challenge_id}/{team.id}/"
+                                    f"task_{eintrag.task_id}_loesung.sb3")
         assert not os.path.isabs(eintrag.filename)
 
     def test_der_ganze_pfad_kommt_von_der_laufenden_installation(self, abgabe, flask_app):
         _challenge, team, eintrag = abgabe
         assert eintrag.pfad == os.path.join(
-            flask_app.config["UPLOAD_FOLDER"], str(team.id),
-            f"task_{eintrag.task_id}_loesung.sb3")
+            flask_app.config["UPLOAD_FOLDER"], "wettbewerbe", str(team.challenge_id),
+            str(team.id), f"task_{eintrag.task_id}_loesung.sb3")
         with open(eintrag.pfad, "rb") as datei:
             assert datei.read() == b"katze"
 
@@ -80,7 +81,7 @@ class TestAblageort:
 
         database.session.refresh(eintrag)
         assert not os.path.isabs(eintrag.filename)
-        assert eintrag.filename.startswith(f"{team.id}/")
+        assert eintrag.filename.startswith(f"wettbewerbe/{challenge.id}/{team.id}/")
         with open(eintrag.pfad, "rb") as datei:
             assert datei.read() == b"katze 2"
         assert not os.path.exists(alter_pfad)
@@ -132,7 +133,8 @@ class TestNachDemUmzug:
 
         challenge, team, eintrag = abgabe
         neu = umgezogen()
-        datei = os.path.join(neu, str(team.id), os.path.basename(eintrag.filename))
+        datei = os.path.join(neu, "wettbewerbe", str(challenge.id), str(team.id),
+                             os.path.basename(eintrag.filename))
         assert os.path.exists(datei)
 
         wettbewerb_aufraeumen(challenge)

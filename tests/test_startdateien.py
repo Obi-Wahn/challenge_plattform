@@ -46,7 +46,8 @@ class TestAnlegenUndBearbeiten:
 
         task = Task.query.one()
         assert task.start_file_name == "Ronja_Start.sb3"
-        assert task.start_file == f"startdateien/{task.id}/Ronja_Start.sb3"
+        assert task.start_file == (f"wettbewerbe/{wettbewerb.id}/startdateien/"
+                                   f"{task.id}/Ronja_Start.sb3")
         with open(task.start_file_path, "rb") as datei:
             assert datei.read() == b"PROJEKT"
 
@@ -197,7 +198,7 @@ class TestSicherung:
         neu = Challenge.query.one()
         assert neu.files_folder == "G:\\AG\\Weihnachten"
         ronja, ohne = Task.geordnet(neu.id).all()
-        assert ronja.start_file == f"startdateien/{ronja.id}/Ronja.sb3"
+        assert ronja.start_file == f"wettbewerbe/{neu.id}/startdateien/{ronja.id}/Ronja.sb3"
         with open(ronja.start_file_path, "rb") as datei:
             assert datei.read() == b"PROJEKT"
         assert ohne.start_file is None
@@ -218,7 +219,8 @@ class TestSicherung:
         }, content_type="multipart/form-data")
 
         task = Task.query.one()
-        assert task.start_file == f"startdateien/{task.id}/boese.sb3"
+        assert task.start_file == (f"wettbewerbe/{task.challenge_id}/startdateien/"
+                                   f"{task.id}/boese.sb3")
         ablage = os.path.realpath(flask_app.config["UPLOAD_FOLDER"])
         assert os.path.realpath(task.start_file_path).startswith(ablage + os.sep)
 

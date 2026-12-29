@@ -32,6 +32,7 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 - [Technologien](#-technologien)
 - [Installation & Setup](#-installation--setup)
 - [Leitfaden für den Wettbewerbstag](#-leitfaden-für-den-wettbewerbstag)
+- [Mehrere Wettbewerbe und Lehrkräfte](#-mehrere-wettbewerbe-und-lehrkräfte)
 - [Daten und Sicherungen](#-daten-und-sicherungen)
 - [Protokolldatei](#-protokolldatei)
 - [Entwicklung](#-entwicklung)
@@ -69,7 +70,8 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 
 ### Für die Lehrkraft
 *   **Steuerzentrale**: Zustand, Teams, Aufgaben und offene Bewertungen auf einen Blick, geordnet nach Vorbereitung, Wettbewerb und Abschluss.
-*   **Wettbewerbe verwalten**: anlegen, aktivieren, pausieren, beenden, wieder öffnen und löschen; beim Anlegen lassen sich die Teams eines früheren Wettbewerbs übernehmen.
+*   **Wettbewerbe verwalten**: anlegen, aktivieren, deaktivieren, pausieren, beenden, wieder öffnen und löschen; beim Anlegen lassen sich die Teams eines früheren Wettbewerbs übernehmen.
+*   **Mehrere Wettbewerbe gleichzeitig**: Jeder hat eine eigene Adresse mit kurzem Code (`/w/K7M4`) und einen QR-Code für den Beamer; laufen mehrere, wählen die Teams ihren auf der Startseite. Siehe [Mehrere Wettbewerbe und Lehrkräfte](#-mehrere-wettbewerbe-und-lehrkräfte).
 *   **Eigener Name je Wettbewerb**, mit Untertitel und Gruß auf der Startseite, auf allen Seiten und Urkunden, auch wenn längst ein anderer läuft.
 *   **Aufgaben** in Markdown mit Dateiformat, Schwierigkeit, Hinweis und Startdatei, sortierbar mit ▲ und ▼, als JSON zu sichern und wieder einzulesen; fertige Sätze für Scratch, Snap! und Calliope liegen unter `beispiele/`.
 *   **Wettbewerb sichern** als ZIP und als neuen Wettbewerb wieder einlesen, auch auf einem anderen Rechner; Namen und Passwörter nur auf Wunsch. Ein Beispiel-Wettbewerb liegt unter `beispiele/`.
@@ -77,10 +79,10 @@ Für den Wettbewerbstag selbst: [Leitfaden](#-leitfaden-für-den-wettbewerbstag)
 *   **Zeit im Griff**: Start- und Endzeit oder eine Dauer, „Jetzt starten für … Min.“; die Pause hält die Uhr an.
 *   **Durchsagen** an alle Teams und über der Rangliste, je Wettbewerb einschaltbar.
 *   **Bewerten**: nach Aufgaben geordnet und einklappbar, offene zuerst, Korrekturen gekennzeichnet, Scratch-, Snap!- und MakeCode-Skripte als Blöcke, Textformate im Browser, Download, Punkte und Feedback.
-*   **Bewertungszugang**: ein eigenes Passwort für Helfende, das nur die Bewertungsseite des aktiven Wettbewerbs öffnet.
+*   **Bewertungszugang**: ein eigenes Passwort für Helfende, das nur die Bewertungsseite eines Wettbewerbs öffnet – gemeinsam in den Einstellungen oder je Wettbewerb.
 *   **Teams**: Passwort zurücksetzen, Namen für die Urkunde kontrollieren und freigeben.
 *   **Urkunden** als PDF, quer oder hoch, mit Unterschrift in Handschrift, auch für einen längst beendeten Wettbewerb.
-*   **Einstellungen**: Standardname, Rangliste, Urkundenformat, Namen der Teammitglieder, Unterschrift, Bewertungszugang.
+*   **Einstellungen**: Standardname, Rangliste, Urkundenformat, Namen der Teammitglieder, Unterschrift, Bewertungszugang; Rangliste, Urkunden und Bewertungszugang lassen sich je Wettbewerb anders einstellen.
 *   **Protokolldatei**: Was angelegt, geändert oder gelöscht wird, steht in `logs/anwendung.log`, dazu jede abgewiesene Abgabe mit Grund.
 *   **Eigene Fehlerseiten** auf Deutsch mit einem Weg zurück.
 
@@ -299,6 +301,40 @@ Wie ein Wettbewerb **abläuft** – was rechtzeitig vorher, am Vortag, während
 des Wettbewerbs und danach zu tun ist, und was zu tun ist, wenn etwas klemmt –
 steht in **[docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md)**.
 
+## 👥 Mehrere Wettbewerbe und Lehrkräfte
+
+**Mehrere Wettbewerbe gleichzeitig.** Es dürfen mehrere Wettbewerbe aktiv sein,
+etwa wenn zwei Lehrkräfte am selben Vormittag je einen eigenen laufen lassen.
+Jeder Wettbewerb hat einen kurzen Code und damit eine eigene Adresse, zum
+Beispiel `http://192.168.178.20:8000/w/K7M4`. Sie steht auf der Seite des
+Wettbewerbs in der Verwaltung, mit einem QR-Code für den Beamer. Wer sie
+öffnet, landet direkt in diesem Wettbewerb. Wer nur die Startseite öffnet,
+wählt zuerst aus, welcher Wettbewerb es sein soll. Läuft nur einer, ändert sich
+nichts: Die Startseite führt direkt hinein. Rangliste und Siegerehrung zeigen
+den Wettbewerb, den der Browser gewählt hat.
+
+**Ohne Schulapp-Zentrale** bleibt es bei einem Admin-Passwort aus der `.env`.
+Wer damit angemeldet ist, sieht und verwaltet alle Wettbewerbe.
+
+**Mit der [Schulapp-Zentrale](https://github.com/Obi-Wahn/schulapp-control-center)**
+melden sich die Lehrkräfte mit ihrem eigenen Konto an: In der Zentrale beim
+Coding-Wettbewerb auf **Admin-Bereich** tippen. Dafür startet die Zentrale den
+Wettbewerb mit einem Geheimnis (Umgebungsvariable
+`WETTBEWERB_ZENTRALE_SCHLUESSEL`, mindestens 32 Zeichen); ohne sie ist die
+Anmeldung über die Zentrale aus. Dann gilt:
+
+- Jede Lehrkraft sieht nur ihre eigenen Wettbewerbe und die, die jemand mit ihr
+  geteilt hat – auch ein Konto mit der Rolle Admin.
+- Wer einen Wettbewerb anlegt, besitzt ihn. Nur der Besitzer darf ihn löschen,
+  mit anderen Lehrkräften teilen und weitergeben (Bereich **Lehrkräfte** auf
+  der Seite des Wettbewerbs). Wer mitbetreut, kann sonst alles.
+- Die bisherigen Wettbewerbe gehören danach dem ersten Admin-Konto, das den
+  Wettbewerb über die Zentrale öffnet.
+- Die Einstellungen der ganzen Installation darf nur ein Admin ändern.
+- Das Admin-Passwort aus der `.env` bleibt als Notzugang und sieht alles.
+- Teams melden sich weiter selbst mit Teamname und Passwort an. Kinder-Konten
+  und Klassen aus der Zentrale gibt es hier nicht.
+
 ## 💾 Daten und Sicherungen
 
 Ein Wettbewerb steckt in **zwei** Verzeichnissen, und für eine Sicherung
@@ -307,7 +343,7 @@ braucht man beide:
 | Verzeichnis | Inhalt |
 |---|---|
 | `data/` | die Datenbank `challenge.db`: Teams, Aufgaben, Punkte, Bewertungen |
-| `uploads/` | die abgegebenen Dateien der Teams |
+| `uploads/` | die abgegebenen Dateien der Teams, neue je Wettbewerb in `uploads/wettbewerbe/<Nummer>/` |
 
 Die Datenbank merkt sich zu jeder Abgabe nur, **wo in `uploads/`** die Datei
 liegt, nicht die Datei selbst und nicht den Ordner der Installation. Nach einem

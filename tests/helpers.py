@@ -36,6 +36,10 @@ os.environ.pop("LAN_ADRESSE", None)
 # Dasselbe für den Port: Die Tests sollen vom Standard ausgehen.
 os.environ.pop("PORT", None)
 
+# Ohne Schulapp-Zentrale, wie beim Start von Hand. Wer sie braucht
+# (test_zentrale.py), setzt das Geheimnis im Test selbst.
+os.environ.pop("WETTBEWERB_ZENTRALE_SCHLUESSEL", None)
+
 
 def csrf_token(client, path):
     """Holt ein CSRF-Token von einer Seite, die ein Formular enthält.

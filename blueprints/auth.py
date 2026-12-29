@@ -1,7 +1,9 @@
 import secrets
 
-from flask import Blueprint, render_template, request, redirect, url_for, current_app
-from plattform.extensions import limiter
+from flask import (Blueprint, render_template, request, redirect, url_for, current_app, flash,
+                   jsonify)
+from plattform.extensions import csrf, limiter
+from plattform import zentrale
 from plattform.models import Settings
 from plattform.protokoll import absender, stoerung
 from plattform.sitzung import (admin_abmelden, admin_anmelden, bewertung_abmelden,
@@ -27,6 +29,36 @@ def passwort_stimmt(eingabe, erwartet):
     return secrets.compare_digest(str(eingabe or "").encode("utf-8"),
                                   str(erwartet or "").encode("utf-8"))
 
+def bewertbarer_wettbewerb(passwort):
+    """Der Wettbewerb, zu dessen eigenem Passwort für die Bewertung es passt.
+
+    Passt es zu mehreren, gewinnt ein aktiver, dann der neueste. Das
+    gemeinsame Passwort aus den Einstellungen prüft admin_login() danach.
+    """
+    if not passwort:
+        return None
+    from werkzeug.security import check_password_hash
+    from plattform.models import Challenge
+    kandidaten = sorted(Challenge.query.all(), key=lambda c: (not c.active, -c.id))
+    # Jeder Hash nur einmal prüfen: Viele Wettbewerbe teilen sich das
+    # Passwort aus den Einstellungen, und jede Prüfung kostet Zeit.
+    geprueft = {}
+    for challenge in kandidaten:
+        gespeichert = challenge.review_password_hash
+        if not gespeichert:
+            continue
+        if gespeichert not in geprueft:
+            geprueft[gespeichert] = check_password_hash(gespeichert, passwort)
+        if geprueft[gespeichert]:
+            return challenge
+    return None
+
+
+def bewertungszugang_da():
+    from plattform.models import Challenge, Settings
+    return Settings.get().review_access or any(c.review_access_own for c in Challenge.query.all())
+
+
 @auth_bp.route("/admin/login", methods=["GET", "POST"])
 # Only actual login attempts count towards the limit - merely opening or
 # reloading the login page must not lock anyone out.
@@ -38,15 +70,14 @@ def admin_login():
     für die Bewertung (falls die Lehrkraft eines gesetzt hat) nur auf die
     Bewertungsseite. Beide teilen sich die Bremse von fünf Versuchen.
     """
-    site_settings = Settings.get()
-
     if request.method == "POST":
         password = request.form.get("password")
         if passwort_stimmt(password, current_app.config['ADMIN_PASSWORD']):
             admin_anmelden()
             return redirect(url_for('admin.dashboard'))
-        if site_settings.check_review_password(password):
-            bewertung_anmelden(site_settings)
+        challenge = bewertbarer_wettbewerb(password)
+        if challenge or Settings.get().check_review_password(password):
+            bewertung_anmelden(challenge)
             return redirect(url_for('admin.submissions'))
 
         # Im Schul-LAN ist das Protokoll der einzige Ort, an dem zu sehen
@@ -55,14 +86,72 @@ def admin_login():
         return render_template(
             "admin/login.html",
             error="Falsches Passwort",
-            bewertungszugang=site_settings.review_access,
+            bewertungszugang=bewertungszugang_da(),
+            mit_zentrale=zentrale.aktiv(),
         )
 
     return render_template("admin/login.html",
-                           bewertungszugang=site_settings.review_access)
+                           bewertungszugang=bewertungszugang_da(),
+                           mit_zentrale=zentrale.aktiv())
+
+
+# ---------------------------------------------------- Schulapp-Zentrale
+# Nur aktiv, wenn die Zentrale den Wettbewerb mit ihrem Geheimnis gestartet
+# hat - siehe plattform/zentrale.py. Ohne sie bleibt alles wie immer.
+
+@auth_bp.route("/api/info")
+def api_info():
+    """Damit die Zentrale sieht, ob sie Einmal-Schlüssel schicken kann."""
+    antwort = jsonify({"app": zentrale.APP, "zentrale": zentrale.VERSION,
+                       "zentraleAktiv": zentrale.aktiv()})
+    antwort.headers["Cache-Control"] = "no-store"
+    return antwort
+
+
+@auth_bp.route("/zentrale", methods=["GET", "POST"])
+@limiter.limit("20 per minute", methods=["POST"])
+def zentrale_anmelden():
+    """Hierher schickt die Zentrale eine Lehrkraft mit #zentrale=<Schlüssel>.
+
+    Der Schlüssel steht hinter dem #, der Server sieht ihn also nicht. Die
+    Seite liest ihn im Browser und schickt ihn per POST zurück.
+    """
+    if request.method == "GET":
+        return render_template("zentrale.html", mit_zentrale=zentrale.aktiv())
+
+    inhalt = zentrale.pruefen(request.form.get("schluessel", ""))
+    if inhalt is None:
+        return render_template("zentrale.html", mit_zentrale=zentrale.aktiv(), fehler=True), 410
+    if inhalt.get("rolle") not in zentrale.ROLLEN:
+        # Kinder und Klassen kommen ohne Anmeldung auf die Startseite: Im
+        # Wettbewerb melden sich die Teams selbst an.
+        return redirect(url_for("public.index"))
+
+    from plattform.beteiligung import lehrkraft_merken
+    from plattform.protokoll import ereignis
+    konto = zentrale.konto_anmelden(inhalt)
+    uebernommen = lehrkraft_merken(konto)
+    ereignis("Anmeldung über die Zentrale: %s (%s)", konto["name"] or konto["id"], konto["rolle"])
+    if uebernommen:
+        ereignis("Bisherige Wettbewerbe ins Konto %s übernommen: %s", konto["id"], len(uebernommen))
+        flash(f"Die bisherigen Wettbewerbe gehören jetzt deinem Konto: {', '.join(uebernommen[:5])}"
+              + (" …" if len(uebernommen) > 5 else "") + ".", "success")
+    return redirect(url_for("admin.dashboard"))
+
+
+@auth_bp.route("/api/zentrale/abmelden", methods=["POST"])
+@csrf.exempt
+def zentrale_abmelden():
+    """„Alle abmelden“ aus der Zentrale. Gilt Kindern und Klassen - die gibt es
+    hier nicht, also ist nichts zu tun. Die Antwort sagt nur, ob der
+    Schlüssel gilt."""
+    daten = request.get_json(silent=True) or {}
+    inhalt = zentrale.pruefen(daten.get("key", ""))
+    return jsonify({"ok": bool(inhalt and inhalt.get("rolle") == "abmelden")}), (200 if inhalt else 410)
 
 @auth_bp.route("/admin/logout")
 def admin_logout():
     admin_abmelden()
     bewertung_abmelden()
+    zentrale.konto_abmelden()
     return redirect(url_for('public.index'))

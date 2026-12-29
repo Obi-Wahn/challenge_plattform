@@ -96,13 +96,13 @@
 
     <div class="certificate-footer">
       <div>{{ today }}</div>
-      {% if site_settings.signature_name %}
+      {% if signature_name %}
       <div class="certificate-signature-name {{ 'is-print' if not signature_css }}"
         {% if signature_css %}style="font-family: '{{ signature_css }}', cursive;"{% endif %}>
-        {{ site_settings.signature_name }}
+        {{ signature_name }}
       </div>
       <div class="certificate-signature">
-        {% if signature_css %}{{ site_settings.signature_name }}{% endif %}
+        {% if signature_css %}{{ signature_name }}{% endif %}
       </div>
       {% else %}
       <div class="certificate-signature">Unterschrift</div>

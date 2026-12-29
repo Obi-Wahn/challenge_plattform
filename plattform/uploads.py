@@ -17,13 +17,12 @@ rückholbar.
 
 import os
 
-from flask import current_app
 from sqlalchemy import event
 from sqlalchemy.orm import object_session
 from werkzeug.utils import secure_filename
 
 from plattform.extensions import db
-from plattform.models import Submission, Task, ablage_von
+from plattform.models import Submission, Task, ablage_von, wettbewerbsordner
 from plattform.protokoll import stoerung
 
 # Zeichen, die in einem Dateinamen zum Herunterladen stehen bleiben - alles
@@ -150,7 +149,7 @@ def startdatei_ablegen(task, original, daten):
     Abgabe. Die Aufgabe braucht schon ihre Nummer (nach einem flush).
     """
     session = object_session(task) or db.session
-    ordner = os.path.join(current_app.config["UPLOAD_FOLDER"], STARTDATEIEN, str(task.id))
+    ordner = os.path.join(wettbewerbsordner(task.challenge_id), STARTDATEIEN, str(task.id))
     os.makedirs(ordner, exist_ok=True)
     pfad = os.path.join(ordner, startdatei_name(original))
 

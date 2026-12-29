@@ -18,7 +18,13 @@ from plattform.task_exchange import export_bytes, parse_tasks, ImportError_
 from plattform.wettbewerb_sicherung import (sicherung_bauen, sicherung_einlesen,
                                   SicherungFehler)
 from plattform.protokoll import ereignis, stoerung
-from plattform.sitzung import admin_angemeldet, bewertung_angemeldet
+from plattform.sitzung import admin_angemeldet, bewertung_angemeldet, bewertungs_wettbewerb
+from plattform.beteiligung import (besitzer_eintragen, darf_alles, erlaubt,
+                                   ist_besitzer, namen, notzugang, sichtbare_wettbewerbe,
+                                   verwaltung_angemeldet, wer_ist_angemeldet)
+from plattform.models import Beteiligung, Lehrkraft
+from plattform.zentrale import aktiv as zentrale_aktiv, angemeldetes_konto
+from flask import session
 from plattform.uploads import safe_name, startdatei_ablegen, startdatei_entfernen
 from plattform.skripte import als_bloecke, skripte_antwort
 from plattform.datenschutz import (groesse_text, protokoll_leeren, protokolldateien,
@@ -92,14 +98,56 @@ NUR_BEWERTUNG = {
     "admin.download_submission",
 }
 
+# Was nur der Admin darf: die Einstellungen der ganzen Installation. Eine
+# Lehrkraft mit eigenem Konto aus der Zentrale kommt hier nicht hinein.
+NUR_ADMIN = {
+    "admin.settings",
+    "admin.review_access_off",
+    "admin.protocol_clear",
+    "admin.backups_delete",
+}
+
+
+def wettbewerb_aus_adresse():
+    """Der Wettbewerb, den die Adresse meint - über Wettbewerb, Aufgabe, Abgabe
+    oder Team. None, wenn die Adresse keinen nennt; False, wenn es das
+    Genannte nicht gibt (dann antwortet die Route selbst mit 404)."""
+    werte = request.view_args or {}
+    if "cid" in werte:
+        return db.session.get(Challenge, werte["cid"]) or False
+    if "tid" in werte:
+        task = db.session.get(Task, werte["tid"])
+        return task.challenge if task else False
+    if "submission_id" in werte:
+        submission = db.session.get(Submission, werte["submission_id"])
+        return submission.task.challenge if submission else False
+    if "team_id" in werte:
+        team = db.session.get(Team, werte["team_id"])
+        return (team.challenge or False) if team else False
+    return None
+
+
 @admin_bp.before_request
 def restrict_admin():
     # Gilt für alles unter /admin außer der Anmeldung selbst: Die liegt in
     # auth_bp, und diese Prüfung läuft nur für die Seiten dieses Blueprints.
-    if admin_angemeldet():
+    #
+    # Jede Seite, die einen bestimmten Wettbewerb meint, prüft hier, ob die
+    # angemeldete Person an ihm beteiligt ist. Ein fremder Wettbewerb gibt
+    # es für sie so wenig wie einer, den es nicht gibt: 404. Ohne Zentrale
+    # gibt es nur das Admin-Passwort, und das darf alles - wie bisher.
+    if verwaltung_angemeldet():
+        gemeint = wettbewerb_aus_adresse()
+        if gemeint and not erlaubt(gemeint):
+            abort(404)
+        if request.endpoint in NUR_ADMIN and not darf_alles():
+            abort(403)
         return None
     if bewertung_angemeldet():
         if request.endpoint in NUR_BEWERTUNG:
+            gemeint = wettbewerb_aus_adresse()
+            if gemeint and not erlaubt(gemeint):
+                abort(404)
             return None
         # Auch ein von Hand abgeschicktes Formular kommt hier nicht weiter.
         # Ein Link aus Gewohnheit, etwa /admin, führt zurück zu den Abgaben.
@@ -109,23 +157,58 @@ def restrict_admin():
     return redirect(url_for('auth.admin_login'))
 
 
+# Unter diesem Schlüssel merkt sich die Sitzung, an welchem Wettbewerb in der
+# Verwaltung gerade gearbeitet wird - siehe arbeitswettbewerb().
+ARBEIT = "arbeitswettbewerb"
+
+
+def arbeitswettbewerb():
+    """Der Wettbewerb, um den es auf Steuerzentrale, Teams, Bewertung und
+    Urkunden geht.
+
+    Früher war das immer der eine aktive. Seit mehrere zugleich aktiv sein
+    dürfen, gilt: Mit „?wettbewerb=<Nummer>“ ein bestimmter (er bleibt dann
+    gemerkt), sonst der zuletzt gewählte, solange er aktiv ist, sonst der
+    erste aktive, den die angemeldete Person sehen darf. Zum Bewerten gibt
+    es nur den einen Wettbewerb des Zugangs.
+    """
+    if not verwaltung_angemeldet():
+        return bewertungs_wettbewerb()
+
+    nummer = request.args.get("wettbewerb", type=int)
+    if nummer:
+        gewaehlt = db.session.get(Challenge, nummer)
+        if gewaehlt is None or not erlaubt(gewaehlt):
+            abort(404)
+        session[ARBEIT] = gewaehlt.id
+        return gewaehlt
+
+    gemerkt = session.get(ARBEIT)
+    if isinstance(gemerkt, int):
+        challenge = db.session.get(Challenge, gemerkt)
+        if challenge is not None and challenge.active and erlaubt(challenge):
+            return challenge
+
+    for challenge in Challenge.aktive():
+        if erlaubt(challenge):
+            return challenge
+    return None
+
+
 def bewertbare_abgabe(submission_id):
     """Die Abgabe zu einer Nummer, wenn die angemeldete Person sie sehen darf.
 
-    Der Admin darf jede, auch aus einem längst beendeten Wettbewerb. Mit dem
-    Bewertungszugang gibt es nur die des aktiven Wettbewerbs - die zeigt
-    die Bewertungsseite. Ohne diese Prüfung ließen sich über hochgezählte
-    Nummern auch die Abgaben anderer Klassen herunterladen, lesen und
-    bewerten. Eine fremde Abgabe gibt es für den Zugang so wenig wie eine,
-    die es nicht gibt: beides None.
+    Der Admin darf jede, auch aus einem längst beendeten Wettbewerb, eine
+    Lehrkraft jede aus ihren Wettbewerben. Mit dem Bewertungszugang gibt es
+    nur die seines Wettbewerbs - die zeigt die Bewertungsseite. Ohne diese
+    Prüfung ließen sich über hochgezählte Nummern auch die Abgaben anderer
+    Klassen herunterladen, lesen und bewerten. Eine fremde Abgabe gibt es
+    so wenig wie eine, die es nicht gibt: beides None.
     """
     submission = db.session.get(Submission, submission_id)
-    if submission is None or admin_angemeldet():
-        return submission
-    aktiv = Challenge.current()
-    if aktiv is None or submission.task.challenge_id != aktiv.id:
+    if submission is None:
         return None
-    return submission
+    return submission if erlaubt(submission.task.challenge) else None
 
 
 def bewertbare_abgabe_or_404(submission_id):
@@ -203,19 +286,22 @@ def index():
 
 @admin_bp.route("/dashboard")
 def dashboard():
-    # Die Steuerzentrale ist die eine Adminseite: oben der laufende
-    # Wettbewerb, unten alle anderen. Getrennt wird nach dem, was man mit
-    # ihnen noch vorhat - einen offenen aktiviert man weiter, einen beendeten
-    # holt man nur noch für Urkunden und Rangliste hervor.
-    challenge = Challenge.current()
-    andere = [c for c in Challenge.query.order_by(Challenge.id.desc()).all()
+    # Die Steuerzentrale ist die eine Adminseite: oben der Wettbewerb, an
+    # dem gerade gearbeitet wird, unten alle anderen. Getrennt wird nach dem,
+    # was man mit ihnen noch vorhat - einen offenen aktiviert man weiter,
+    # einen beendeten holt man nur noch für Urkunden und Rangliste hervor.
+    # Mit Zentrale stehen hier nur die eigenen und die geteilten.
+    challenge = arbeitswettbewerb()
+    andere = [c for c in sichtbare_wettbewerbe()
               if not challenge or c.id != challenge.id]
     return render_template(
         "admin/dashboard.html",
         challenge=challenge,
         overview=challenge_overview(challenge),
         offene=[c for c in andere if c.status() != "finished"],
-        beendete=[c for c in andere if c.status() == "finished"]
+        beendete=[c for c in andere if c.status() == "finished"],
+        darf_alles=darf_alles(),
+        angemeldet_als=wer_ist_angemeldet(),
     )
 
 @admin_bp.route("/challenges")
@@ -232,9 +318,10 @@ def challenge_detail(cid):
     tasks = Task.geordnet(cid).all()
     teams = Team.query.filter_by(challenge_id=cid).order_by(Team.name).all()
 
-    # The public pages (scoreboard, award ceremony, certificates) always show
-    # the current competition, so they are only offered for that one.
-    is_current = Challenge.current() is not None and Challenge.current().id == cid
+    # Rangliste, Siegerehrung und Urkunden gibt es öffentlich nur für einen
+    # aktiven Wettbewerb.
+    is_current = challenge.active
+    session[ARBEIT] = challenge.id
 
     return render_template(
         "admin/challenge_detail.html",
@@ -243,11 +330,45 @@ def challenge_detail(cid):
         teams=teams,
         overview=challenge_overview(challenge),
         is_current=is_current,
+        adresse=wettbewerbsadresse(challenge),
+        mehrere_aktiv=len(Challenge.aktive()) > 1,
+        zentrale=zentrale_aktiv(),
+        betreuende=betreuende_liste(challenge),
+        teilbar=teilbare_lehrkraefte(challenge),
+        besitzer=ist_besitzer(challenge),
         # Vorschlag für „Jetzt starten“: die Dauer, die zuletzt galt, sonst
         # eine Schulstunde.
         dauer_vorschlag=challenge.duration_minutes or STANDARD_DAUER_MINUTEN,
         max_dauer=MAX_DAUER_MINUTEN
     )
+
+def einstellung(challenge, feld):
+    """Eine Einstellung, wie sie für diesen Wettbewerb gilt (ohne Wettbewerb: Standard)."""
+    return challenge.einstellung(feld) if challenge else getattr(Settings.get(), feld)
+
+
+def wettbewerbsadresse(challenge):
+    """Die eigene Adresse eines Wettbewerbs und ihr QR-Code, für den Beamer."""
+    from plattform.network import abtipp_adresse, join_url
+    from blueprints.public import generate_qr_code
+    url = join_url(request.host_url).rstrip("/") + url_for("public.wettbewerb_adresse",
+                                                            code=challenge.code)
+    return {"url": url, "text": abtipp_adresse(url), "qr": generate_qr_code(url)}
+
+
+def betreuende_liste(challenge):
+    """Wer den Wettbewerb betreut, für die Wettbewerbsseite: (Konto, Name, Besitzer)."""
+    bekannt = namen()
+    reihe = sorted(challenge.beteiligungen, key=lambda b: (not b.besitzer, bekannt.get(b.konto, "")))
+    return [(b.konto, bekannt.get(b.konto) or b.konto, b.besitzer) for b in reihe]
+
+
+def teilbare_lehrkraefte(challenge):
+    """Bekannte Lehrkräfte, die den Wettbewerb noch nicht betreuen."""
+    dabei = {b.konto for b in challenge.beteiligungen}
+    return [(l.konto, l.name) for l in Lehrkraft.query.order_by(Lehrkraft.name).all()
+            if l.konto not in dabei]
+
 
 def parse_datetime_local(value):
     # Parses the value of an <input type="datetime-local">, e.g. "2026-09-19T14:30".
@@ -298,7 +419,7 @@ def challenge_new():
         # dem Löschen des aktiven -, wird der neue es. Sonst bliebe die
         # Startseite leer, bis jemand „Aktivieren“ findet. Läuft schon einer,
         # löst ihn der neue nicht ab.
-        wird_aktiv = Challenge.current() is None
+        wird_aktiv = not Challenge.aktive()
         challenge = Challenge(
             title=title,
             tagline=request.form.get("tagline", "").strip()[:MAX_UNTERTITEL],
@@ -309,6 +430,13 @@ def challenge_new():
         )
         db.session.add(challenge)
         db.session.flush() # assigns the id the copied teams are bound to
+        besitzer_eintragen(challenge)
+        # Kommt die Lehrkraft über die Zentrale, steht ihr Name gleich unter
+        # der Unterschrift auf den Urkunden. Ändern lässt er sich bei den
+        # Einstellungen des Wettbewerbs.
+        konto = None if notzugang() else angemeldetes_konto()
+        if konto and konto["name"]:
+            challenge.signature_name = konto["name"][:MAX_SEITENNAME]
 
         # Optionally take the teams of the previous competition along, keeping
         # their passwords so the same groups can log in as before.
@@ -494,16 +622,37 @@ def challenge_start_now(cid):
 # with a CSRF token rather than a plain link.
 @admin_bp.route("/challenge/<int:cid>/activate", methods=["POST"])
 def challenge_activate(cid):
+    """Schaltet den Wettbewerb für die Teams frei.
+
+    Andere aktive Wettbewerbe bleiben aktiv: Mehrere Lehrkräfte können je
+    einen eigenen laufen lassen. Die Teams finden ihren dann über seine
+    Adresse, den QR-Code oder die Auswahl auf der Startseite.
+    """
     challenge = db.get_or_404(Challenge, cid)
-    Challenge.query.update({Challenge.active: False})
     challenge.active = True
     db.session.commit()
+    session[ARBEIT] = challenge.id
     ereignis("Wettbewerb aktiv geschaltet: „%s“ (#%s)", challenge.title, challenge.id)
-    flash(
-        f"„{challenge.title}“ ist jetzt der aktive Wettbewerb. Teams melden sich "
-        "ab sofort für ihn an.",
-        "success"
-    )
+    andere = len(Challenge.aktive()) - 1
+    if andere:
+        wie_viele = "ein weiterer Wettbewerb" if andere == 1 else f"{andere} weitere Wettbewerbe"
+        flash(f"„{challenge.title}“ ist jetzt aktiv. Gleichzeitig läuft noch {wie_viele}. "
+              f"Die Teams kommen über die Adresse mit dem Code {challenge.code} oder die "
+              "Auswahl auf der Startseite hinein.", "success")
+    else:
+        flash(f"„{challenge.title}“ ist jetzt der aktive Wettbewerb. Teams melden sich "
+              "ab sofort für ihn an.", "success")
+    return redirect(safe_redirect_target(url_for('admin.challenge_detail', cid=cid)))
+
+@admin_bp.route("/challenge/<int:cid>/deactivate", methods=["POST"])
+def challenge_deactivate(cid):
+    """Nimmt den Wettbewerb von Startseite und Auswahl. Nichts wird gelöscht."""
+    challenge = db.get_or_404(Challenge, cid)
+    challenge.active = False
+    db.session.commit()
+    ereignis("Wettbewerb deaktiviert: „%s“ (#%s)", challenge.title, challenge.id)
+    flash(f"„{challenge.title}“ ist nicht mehr aktiv. Teams sehen ihn nicht mehr; "
+          "alle Daten bleiben.", "success")
     return redirect(safe_redirect_target(url_for('admin.challenge_detail', cid=cid)))
 
 @admin_bp.route("/challenges/<int:cid>/tasks", methods=["GET", "POST"])
@@ -657,6 +806,9 @@ def challenge_restore():
     except SicherungFehler as fehler:
         flash(f"Einlesen nicht möglich: {fehler}", "danger")
         return redirect(url_for('admin.challenge_new'))
+
+    besitzer_eintragen(challenge)
+    db.session.commit()
 
     ereignis("Wettbewerb eingelesen: „%s“ (#%s), %s Team(s), %s Aufgabe(n), "
              "%s Abgabe(n)", challenge.title, challenge.id, zahlen["teams"],
@@ -837,6 +989,9 @@ def challenge_cleanup(cid):
 @admin_bp.route("/challenges/<int:cid>/delete", methods=["POST"])
 def challenge_delete(cid):
     challenge = db.get_or_404(Challenge, cid)
+    # Mit Zentrale darf nur der Besitzer löschen, nicht wer mitbetreut.
+    if not ist_besitzer(challenge):
+        abort(403)
     # Name und Zahl der Teams vor dem Löschen merken: Danach sind sie weg, und
     # gerade sie sagen im Nachhinein, was da verschwunden ist.
     titel, teams, aufgaben = challenge.title, len(challenge.teams), len(challenge.tasks)
@@ -847,12 +1002,141 @@ def challenge_delete(cid):
              titel, cid, teams, aufgaben)
     # Welcher an seine Stelle tritt, sucht die Lehrkraft aus - die
     # Steuerzentrale zeigt dafür die übrigen mit „Aktivieren“.
-    if war_aktiv and Challenge.query.first():
+    if war_aktiv and not Challenge.aktive() and Challenge.query.first():
         flash(f"„{titel}“ ist gelöscht. Jetzt ist kein Wettbewerb aktiv – wähle unten, "
               "welcher gelten soll.", "warning")
     else:
         flash(f"„{titel}“ ist gelöscht.", "success")
     return redirect(url_for('admin.dashboard'))
+
+# ------------------------------------------------------------- Einstellungen
+# Was je Wettbewerb gilt: Rangliste, Urkunden und der Zugang zum Bewerten.
+# Steht im Wettbewerb nichts, gilt der Wert aus den Einstellungen.
+
+@admin_bp.route("/challenges/<int:cid>/einstellungen", methods=["GET", "POST"])
+def challenge_settings(cid):
+    challenge = db.get_or_404(Challenge, cid)
+
+    if request.method == "POST":
+        challenge.signature_name = " ".join(
+            request.form.get("signature_name", "").split())[:MAX_SEITENNAME]
+        font = request.form.get("signature_font", "")
+        challenge.signature_font = font if font in SIGNATURE_FONTS else DEFAULT_SIGNATURE_FONT
+        ausrichtung = request.form.get("certificate_orientation", "")
+        challenge.certificate_orientation = (
+            ausrichtung if ausrichtung in CERTIFICATE_ORIENTATIONS else DEFAULT_ORIENTATION)
+        challenge.member_names_enabled = bool(request.form.get("member_names_enabled"))
+        challenge.scoreboard_task_titles = bool(request.form.get("scoreboard_task_titles"))
+
+        # Leer heißt: Das Passwort bleibt, wie es ist - wie in den
+        # Einstellungen. Abschalten geht über einen eigenen Knopf.
+        neues_passwort = request.form.get("review_password", "")
+        passwort_fehler = None
+        if neues_passwort.strip():
+            passwort_fehler = bewertungspasswort_fehler(neues_passwort)
+            if not passwort_fehler:
+                challenge.set_review_password(neues_passwort)
+        db.session.commit()
+
+        ereignis("Einstellungen von Wettbewerb „%s“ (#%s) geändert", challenge.title, challenge.id)
+        if neues_passwort.strip() and not passwort_fehler:
+            ereignis("Passwort für die Bewertung von Wettbewerb „%s“ (#%s) gesetzt",
+                     challenge.title, challenge.id)
+        if passwort_fehler:
+            flash("Gespeichert, das Passwort für die Bewertung aber nicht: "
+                  f"{passwort_fehler}", "warning")
+        else:
+            flash("Gespeichert.", "success")
+        return redirect(url_for('admin.challenge_settings', cid=cid))
+
+    return render_template(
+        "admin/challenge_settings.html",
+        challenge=challenge,
+        werte={feld: challenge.einstellung(feld) for feld in (
+            "signature_name", "signature_font", "certificate_orientation",
+            "member_names_enabled", "scoreboard_task_titles")},
+        signature_fonts=SIGNATURE_FONTS,
+        certificate_orientations=CERTIFICATE_ORIENTATIONS,
+        gemeinsamer_zugang=challenge.review_password_hash is None and Settings.get().review_access,
+    )
+
+
+@admin_bp.route("/challenges/<int:cid>/bewertungszugang-abschalten", methods=["POST"])
+def challenge_review_off(cid):
+    """Für diesen Wettbewerb gibt es dann keinen Zugang zum Bewerten mehr.
+
+    Das gilt auch für das gemeinsame Passwort aus den Einstellungen.
+    """
+    challenge = db.get_or_404(Challenge, cid)
+    challenge.set_review_password(None)
+    db.session.commit()
+    ereignis("Bewertungszugang von Wettbewerb „%s“ (#%s) abgeschaltet",
+             challenge.title, challenge.id)
+    flash("Für diesen Wettbewerb gibt es keinen Zugang zum Bewerten mehr.", "success")
+    return redirect(url_for('admin.challenge_settings', cid=cid) + "#bewertungszugang")
+
+
+# ------------------------------------------------------------------ Teilen
+# Nur mit Schulapp-Zentrale: Der Besitzer nimmt andere Lehrkräfte dazu,
+# nimmt sie wieder heraus oder gibt den Wettbewerb ganz ab.
+
+def _lehrkraft_aus_formular():
+    konto = (request.form.get("konto") or "").strip()
+    lehrkraft = db.session.get(Lehrkraft, konto) if konto else None
+    if lehrkraft is None:
+        abort(404)
+    return lehrkraft
+
+
+@admin_bp.route("/challenges/<int:cid>/teilen", methods=["POST"])
+def challenge_share(cid):
+    challenge = db.get_or_404(Challenge, cid)
+    if not ist_besitzer(challenge):
+        abort(403)
+    lehrkraft = _lehrkraft_aus_formular()
+    if not Beteiligung.query.filter_by(challenge_id=cid, konto=lehrkraft.konto).first():
+        db.session.add(Beteiligung(challenge_id=cid, konto=lehrkraft.konto, besitzer=False))
+        db.session.commit()
+        ereignis("Wettbewerb „%s“ (#%s) geteilt mit %s", challenge.title, cid, lehrkraft.name)
+    flash(f"{lehrkraft.name} betreut „{challenge.title}“ jetzt mit.", "success")
+    return redirect(url_for('admin.challenge_detail', cid=cid) + "#lehrkraefte")
+
+
+@admin_bp.route("/challenges/<int:cid>/teilen-beenden", methods=["POST"])
+def challenge_unshare(cid):
+    challenge = db.get_or_404(Challenge, cid)
+    if not ist_besitzer(challenge):
+        abort(403)
+    lehrkraft = _lehrkraft_aus_formular()
+    eintrag = Beteiligung.query.filter_by(challenge_id=cid, konto=lehrkraft.konto).first()
+    if eintrag and not eintrag.besitzer:
+        db.session.delete(eintrag)
+        db.session.commit()
+        ereignis("Wettbewerb „%s“ (#%s) nicht mehr geteilt mit %s", challenge.title, cid,
+                 lehrkraft.name)
+    flash(f"{lehrkraft.name} betreut „{challenge.title}“ nicht mehr mit.", "success")
+    return redirect(url_for('admin.challenge_detail', cid=cid) + "#lehrkraefte")
+
+
+@admin_bp.route("/challenges/<int:cid>/uebergeben", methods=["POST"])
+def challenge_transfer(cid):
+    """Gibt den Wettbewerb an eine andere Lehrkraft ab; man selbst betreut ihn weiter mit."""
+    challenge = db.get_or_404(Challenge, cid)
+    if not ist_besitzer(challenge):
+        abort(403)
+    lehrkraft = _lehrkraft_aus_formular()
+    for eintrag in challenge.beteiligungen:
+        eintrag.besitzer = False
+    neu = Beteiligung.query.filter_by(challenge_id=cid, konto=lehrkraft.konto).first()
+    if neu is None:
+        neu = Beteiligung(challenge_id=cid, konto=lehrkraft.konto)
+        db.session.add(neu)
+    neu.besitzer = True
+    db.session.commit()
+    ereignis("Wettbewerb „%s“ (#%s) übergeben an %s", challenge.title, cid, lehrkraft.name)
+    flash(f"„{challenge.title}“ gehört jetzt {lehrkraft.name}.", "success")
+    return redirect(url_for('admin.challenge_detail', cid=cid) + "#lehrkraefte")
+
 
 @admin_bp.route("/tasks/<int:tid>/delete", methods=["POST"])
 def task_delete(tid):
@@ -1086,7 +1370,7 @@ def submissions():
 
     # Only the submissions of the current competition - older events stay in the
     # database but must not clutter the review list.
-    challenge = Challenge.current()
+    challenge = arbeitswettbewerb()
     if not challenge:
         return render_template("admin/review.html", gruppen=[], challenge=None,
                                nur_bewertung=not admin_angemeldet())
@@ -1212,7 +1496,7 @@ def download_submission(submission_id):
 def teams():
     # Teams belong to the competition they registered for, so only the current
     # one is listed here.
-    challenge = Challenge.current()
+    challenge = arbeitswettbewerb()
     teams = (Team.query.filter_by(challenge_id=challenge.id).order_by(Team.name).all()
              if challenge else [])
 
@@ -1224,7 +1508,7 @@ def teams():
         "admin/teams.html",
         teams=teams,
         challenge=challenge,
-        member_names_enabled=Settings.get().member_names_enabled,
+        member_names_enabled=einstellung(challenge, "member_names_enabled"),
         offene_namen=offen,
         max_members=MAX_MEMBERS
     )
@@ -1322,10 +1606,7 @@ def _certificate_challenge():
     längst der nächste Wettbewerb läuft - etwa für ein Team, das am Tag der
     Siegerehrung gefehlt hat.
     """
-    cid = request.args.get("wettbewerb", type=int)
-    if cid:
-        return db.get_or_404(Challenge, cid)
-    return Challenge.current()
+    return arbeitswettbewerb()
 
 def _certificate_data(challenge):
     """Collects everything the certificates need, for one competition."""
@@ -1359,15 +1640,14 @@ def certificates_print():
         entries=standings,
         task_count=task_count,
         today=urkundendatum(challenge),
-        signature_css=signature_font(Settings.get().signature_font)["css"],
-        orientation=certificate_orientation(Settings.get().certificate_orientation),
+        signature_css=signature_font(einstellung(challenge, "signature_font"))["css"],
+        signature_name=einstellung(challenge, "signature_name"),
+        orientation=certificate_orientation(einstellung(challenge, "certificate_orientation")),
         # Der Veranstaltungsname dieses Wettbewerbs, nicht der des aktiven -
         # sonst trüge die Vorschau eines alten Wettbewerbs den heutigen Namen
         # und das PDF daneben den richtigen.
         event=event_branding(challenge),
-        is_current=bool(challenge) and challenge.id == (
-            Challenge.current().id if Challenge.current() else None
-        ),
+        is_current=bool(challenge) and challenge.active,
         # Dieselbe Aufzählung wie im PDF, damit Druckansicht und Datei
         # nicht auseinanderlaufen.
         names_line=names_line,
@@ -1383,7 +1663,7 @@ def certificates_pdf():
         flash("Es sind noch keine Teams registriert – es gibt nichts zu drucken.", "warning")
         return redirect(url_for('admin.certificates_print'))
 
-    ausrichtung = certificate_orientation(Settings.get().certificate_orientation)["kurz"]
+    ausrichtung = certificate_orientation(einstellung(challenge, "certificate_orientation"))["kurz"]
     pdf_bytes = erzeugte_urkunden(challenge, standings, task_count,
                                   f"{len(standings)} Team(s)", ausrichtung)
 
@@ -1404,10 +1684,10 @@ def certificate_pdf_single(team_id):
     # ist. Früher war hier immer der aktive gemeint; ein Team von damals kam
     # in dessen Rangliste nicht vor und bekam eine Urkunde über null Punkte
     # mit dem falschen Wettbewerbstitel.
-    challenge, standings, task_count = _certificate_data(team.challenge or Challenge.current())
+    challenge, standings, task_count = _certificate_data(team.challenge or arbeitswettbewerb())
 
     entry = certificate_entry(team, standings)
-    ausrichtung = certificate_orientation(Settings.get().certificate_orientation)["kurz"]
+    ausrichtung = certificate_orientation(einstellung(challenge, "certificate_orientation"))["kurz"]
     pdf_bytes = erzeugte_urkunden(challenge, [entry], task_count,
                                   f"Team „{team.name}“", ausrichtung)
 

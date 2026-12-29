@@ -201,7 +201,7 @@ class TestAnmelden:
             assert not sitzung.get("is_admin")
             assert not sitzung.get("admin")
         assert kennzeichen
-        assert kennzeichen not in Settings.get().review_password_hash
+        assert kennzeichen["t"] not in Settings.get().review_password_hash
 
     def test_abmelden(self, bewerter):
         bewerter.get("/admin/logout")

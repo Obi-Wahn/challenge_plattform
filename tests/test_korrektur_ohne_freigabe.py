@@ -107,7 +107,8 @@ class TestKorrigieren:
         abgeben(client, task, dateiname="alt.sb3")
         abgeben(client, task, dateiname="neu.sb3")
 
-        ordner = os.path.join(flask_app.config["UPLOAD_FOLDER"], str(team.id))
+        ordner = os.path.join(flask_app.config["UPLOAD_FOLDER"], "wettbewerbe",
+                              str(challenge.id), str(team.id))
         assert os.listdir(ordner) == [f"task_{task.id}_neu.sb3"]
 
     def test_nach_dem_ende_nicht_mehr(self, make_challenge, make_task, logged_in_team,

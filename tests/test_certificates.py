@@ -437,7 +437,7 @@ class TestLangeTexteImHochformat:
             "Coding-Wettbewerb der Realschule",
             [dict(EINTRAG, name="Die unglaublich langen Pixelpiraten aus der 8b")],
             4,
-            signature_name="Tobias Henze",
+            signature_name="Klaus Wagner",
             orientation_key=ausrichtung,
         )
 
@@ -705,7 +705,7 @@ class TestHochformatFuelltDasBlatt:
         return build_certificates_pdf(
             "Coding-Wettbewerb",
             [{"team_id": 1, "name": "Test1", "total": 10, "solved": 1, "rank": 1}],
-            4, date_text="21.09.2026", signature_name="Tobias Henze",
+            4, date_text="21.09.2026", signature_name="Klaus Wagner",
             orientation_key=ausrichtung)
 
     def test_hochformat_setzt_groesser_als_querformat(self):
