@@ -227,3 +227,64 @@ class TestTeilen:
         assert mueller.post(f"/admin/challenges/{wettbewerb.id}/teilen",
                             data={"csrf_token": csrf_token(mueller, pfad),
                                   "konto": "k-niemand"}).status_code == 404
+
+
+class TestKontoGeloescht:
+    """Tobias am 29.12.2026: Löscht der Admin ein Lehrerkonto, gehen dessen
+    Wettbewerbe wie die Zeitstrahlen an den Admin."""
+
+    def uebergeben(self, client, alt="k-mueller", an="k-wagner", rolle="konto-uebergeben"):
+        return client.post("/api/zentrale/konto", json={"key": _mit_an(rolle, alt, an)})
+
+    def test_wettbewerbe_gehen_an_den_admin(self, lehrkraft, client):
+        from plattform.models import Beteiligung, Lehrkraft
+
+        mueller = lehrkraft()
+        wagner = lehrkraft("admin", "k-wagner", "Herr Wagner")
+        becker = lehrkraft("lehrkraft", "k-becker", "Herr Becker")
+        eigener = anlegen(mueller, "Müllers Rallye")
+        geteilt = anlegen(mueller, "Geteilte Rallye")
+        fremder = anlegen(becker, "Beckers Rallye")
+        for nr, konto in ((geteilt.id, "k-wagner"), (fremder.id, "k-mueller")):
+            pfad = f"/admin/wettbewerb/{nr}"
+            besitzer = mueller if konto == "k-wagner" else becker
+            besitzer.post(f"/admin/challenges/{nr}/teilen",
+                          data={"csrf_token": csrf_token(besitzer, pfad), "konto": konto})
+
+        antwort = self.uebergeben(client)
+        assert antwort.status_code == 200
+        assert sorted(antwort.get_json()["wettbewerbe"]) == ["Geteilte Rallye", "Müllers Rallye"]
+        for nr in (eigener.id, geteilt.id):
+            besitzer = Beteiligung.query.filter_by(challenge_id=nr, besitzer=True).one()
+            assert besitzer.konto == "k-wagner"
+            assert wagner.get(f"/admin/wettbewerb/{nr}").status_code == 200
+        # Beckers Wettbewerb bleibt bei ihm, nur die Mitbetreuung fällt weg.
+        assert [b.konto for b in Beteiligung.query.filter_by(challenge_id=fremder.id)] == ["k-becker"]
+        assert Beteiligung.query.filter_by(konto="k-mueller").count() == 0
+        assert Lehrkraft.query.filter_by(konto="k-mueller").count() == 0
+        # Die alte Anmeldung gilt nicht mehr.
+        assert mueller.get("/admin/dashboard").status_code in (302, 401, 403)
+
+    def test_nur_mit_passendem_schluessel(self, lehrkraft, client):
+        from plattform.models import Beteiligung
+
+        anlegen(lehrkraft(), "Müllers Rallye")
+        assert self.uebergeben(client, rolle="lehrkraft").status_code == 400
+        assert self.uebergeben(client, an="k-mueller").status_code == 400
+        assert client.post("/api/zentrale/konto", json={"key": "kaputt"}).status_code == 410
+        assert Beteiligung.query.filter_by(konto="k-mueller").count() == 1
+
+    def test_ohne_zentrale_gibt_es_das_nicht(self, client):
+        assert client.post("/api/zentrale/konto",
+                           json={"key": _mit_an("konto-uebergeben", "k-mueller", "k-wagner")}).status_code == 410
+
+
+def _mit_an(rolle, alt, an):
+    """Schlüssel wie die Zentrale ihn zum Übergeben eines Kontos baut (Feld „an“)."""
+    def b64(daten):
+        return base64.urlsafe_b64encode(daten).rstrip(b"=").decode()
+
+    inhalt = {"v": 1, "app": "challenge-plattform", "rolle": rolle, "id": alt, "name": "", "klassen": [],
+              "an": an, "exp": int(time.time()) + 60, "n": secrets.token_urlsafe(12)}
+    teil = b64(json.dumps(inhalt).encode())
+    return teil + "." + b64(hmac.new(GEHEIMNIS.encode(), teil.encode(), hashlib.sha256).digest())
