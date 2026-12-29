@@ -12,6 +12,8 @@ eigenen Konto. Dann gilt:
   Sicherungskopien) gehören dem Admin.
 - Wettbewerbe aus der Zeit vor der Zentrale haben noch niemanden. Sie gehen
   an das erste Admin-Konto, das den Wettbewerb über die Zentrale öffnet.
+- Löscht der Admin in der Zentrale ein Konto, gehen dessen Wettbewerbe an
+  das Admin-Konto (konto_uebergeben).
 - Das Admin-Passwort bleibt als Notzugang und sieht weiter alles.
 - Der Zugang zur Bewertung gilt für genau einen Wettbewerb.
 """
@@ -131,3 +133,34 @@ def betreuende(challenge):
     bekannt = namen()
     reihe = sorted(challenge.beteiligungen, key=lambda b: (not b.besitzer, bekannt.get(b.konto, "")))
     return [bekannt.get(b.konto) or b.konto for b in reihe]
+
+
+def konto_uebergeben(alt, neu):
+    """Ein Konto wurde in der Zentrale gelöscht: Seine Wettbewerbe gehen an „neu“ (den Admin).
+
+    - Gehört der Wettbewerb „alt“, wird „neu“ der Besitzer. Hat „neu“ ihn schon
+      mitbetreut, wird aus der Mitbetreuung der Besitz.
+    - Hat „alt“ nur mitbetreut, fällt die Mitbetreuung weg. Der Besitzer bleibt.
+    - Das Konto verschwindet aus der Liste der Lehrkräfte. Ist es noch
+      angemeldet, gilt die Anmeldung nicht mehr.
+
+    Gibt die Titel der übergebenen Wettbewerbe zurück.
+    """
+    uebergeben = []
+    for eintrag in Beteiligung.query.filter_by(konto=alt).all():
+        if eintrag.besitzer:
+            schon = Beteiligung.query.filter_by(challenge_id=eintrag.challenge_id, konto=neu).first()
+            if schon:
+                schon.besitzer = True
+                db.session.delete(eintrag)
+            else:
+                eintrag.konto = neu
+            challenge = db.session.get(Challenge, eintrag.challenge_id)
+            uebergeben.append(challenge.title if challenge else str(eintrag.challenge_id))
+        else:
+            db.session.delete(eintrag)
+    lehrkraft = db.session.get(Lehrkraft, alt)
+    if lehrkraft is not None:
+        db.session.delete(lehrkraft)
+    db.session.commit()
+    return uebergeben

@@ -133,4 +133,11 @@ def angemeldetes_konto():
             or not hmac.compare_digest(str(eintrag.get("k") or ""), _kennzeichen(eintrag["id"]))):
         konto_abmelden()
         return None
+    # Wer bei der Anmeldung festgehalten wurde und nicht mehr in der Liste steht,
+    # dessen Konto hat die Zentrale gelöscht.
+    from plattform.extensions import db
+    from plattform.models import Lehrkraft
+    if db.session.get(Lehrkraft, eintrag["id"]) is None:
+        konto_abmelden()
+        return None
     return {"id": eintrag["id"], "name": eintrag.get("name") or "", "rolle": eintrag["rolle"]}

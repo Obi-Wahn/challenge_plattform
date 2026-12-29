@@ -149,6 +149,30 @@ def zentrale_abmelden():
     inhalt = zentrale.pruefen(daten.get("key", ""))
     return jsonify({"ok": bool(inhalt and inhalt.get("rolle") == "abmelden")}), (200 if inhalt else 410)
 
+@auth_bp.route("/api/zentrale/konto", methods=["POST"])
+@csrf.exempt
+def zentrale_konto():
+    """Die Zentrale hat ein Konto gelöscht: Seine Wettbewerbe gehen an das Admin-Konto.
+
+    Schlüssel mit der Rolle „konto-uebergeben“, „id“ = gelöschtes Konto,
+    „an“ = neues Konto. Ohne Zentrale gibt es das nicht.
+    """
+    daten = request.get_json(silent=True) or {}
+    inhalt = zentrale.pruefen(daten.get("key", ""))
+    if inhalt is None:
+        return jsonify({"ok": False, "fehler": "Schlüssel ungültig oder abgelaufen."}), 410
+    alt = str(inhalt.get("id") or "")[:40]
+    neu = str(inhalt.get("an") or "")[:40]
+    if inhalt.get("rolle") != "konto-uebergeben" or not alt or not neu or alt == neu:
+        return jsonify({"ok": False, "fehler": "Falsche Angaben."}), 400
+
+    from plattform.beteiligung import konto_uebergeben
+    from plattform.protokoll import ereignis
+    uebergeben = konto_uebergeben(alt, neu)
+    ereignis("Konto %s in der Zentrale gelöscht, %s Wettbewerbe an %s übergeben", alt, len(uebergeben), neu)
+    return jsonify({"ok": True, "wettbewerbe": uebergeben})
+
+
 @auth_bp.route("/admin/logout")
 def admin_logout():
     admin_abmelden()
