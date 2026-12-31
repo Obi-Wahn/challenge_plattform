@@ -38,6 +38,7 @@ os.environ.pop("PORT", None)
 
 # Ohne Schulapp-Zentrale, wie beim Start von Hand. Wer sie braucht
 # (test_zentrale.py), setzt das Geheimnis im Test selbst.
+os.environ.pop("ZENTRALE_SCHLUESSEL", None)
 os.environ.pop("WETTBEWERB_ZENTRALE_SCHLUESSEL", None)
 
 
