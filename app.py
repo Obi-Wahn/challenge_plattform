@@ -292,6 +292,7 @@ def create_app():
         Team. Sie wächst um höchstens einen Eintrag: die Urkunde, sobald der
         Wettbewerb beendet und die Rangliste nicht mehr eingefroren ist.
         """
+        from plattform.beteiligung import wer_ist_angemeldet
         from plattform.models import Challenge, Settings, event_branding
         from plattform.sitzung import angemeldetes_team
 
@@ -308,6 +309,9 @@ def create_app():
             "event": branding,
             "site_event": branding,
             "nav_team": team.name if team else None,
+            # Nur in der Verwaltung: Die Rangliste und die Seiten der Teams
+            # stehen auch am Beamer.
+            "nav_konto": wer_ist_angemeldet() if request.blueprint == "admin" else None,
             "nav_urkunde": bool(challenge and challenge.certificates_open),
         }
 

@@ -90,7 +90,14 @@ class TestAnmelden:
     def test_lehrkraft_kommt_in_die_steuerzentrale(self, lehrkraft):
         client = lehrkraft()
         html = client.get("/admin/dashboard").get_data(as_text=True)
-        assert "Angemeldet als Frau Müller" in html
+        assert "Angemeldet als Frau Müller, Lehrkraft" in html
+        # Am Beamer steht der Name nicht.
+        assert "Angemeldet als" not in client.get("/scoreboard").get_data(as_text=True)
+
+    def test_admin_steht_ohne_namen_da(self, lehrkraft):
+        html = lehrkraft("admin", "k-admin", "Kim Sommer").get("/admin/dashboard").get_data(as_text=True)
+        assert "👤 Admin" in html
+        assert "Kim Sommer" not in html
 
     def test_schluessel_gilt_nur_einmal(self, client, mit_zentrale):
         key = schluessel()

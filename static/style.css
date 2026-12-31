@@ -127,6 +127,37 @@ input::placeholder, textarea::placeholder {
   text-overflow: ellipsis;
 }
 
+/* Wer über die Schulapp-Zentrale in der Verwaltung angemeldet ist. Ein langer
+   Name wird gekürzt, die Rolle dahinter bleibt. */
+.konto-wer {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  margin-left: auto;
+  margin-right: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--bs-secondary-color);
+  white-space: pre;
+}
+
+.konto-name {
+  max-width: 14em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 992px) {
+  .konto-wer {
+    margin: 0 0 0 1rem;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .konto-name {
+    max-width: 8em;
+  }
+}
+
 /* Das Zeichen vor dem Namen ist dasselbe wie im Browser-Tab. Es sitzt auf
    der Mitte der Schrift und schrumpft nicht, wenn der Name lang wird. */
 .navbar-brand .marke {
