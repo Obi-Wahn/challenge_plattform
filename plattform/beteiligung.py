@@ -45,9 +45,8 @@ def darf_alles():
 
 
 def wer_ist_angemeldet():
-    """Für die Leiste der Verwaltung: Name des Kontos, oder None."""
-    konto = None if notzugang() else angemeldetes_konto()
-    return konto["name"] if konto else None
+    """Für die Leiste der Verwaltung: das Konto aus der Zentrale, oder None."""
+    return None if notzugang() else angemeldetes_konto()
 
 
 def _beteiligung(challenge, konto):

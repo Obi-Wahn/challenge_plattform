@@ -21,7 +21,7 @@ from plattform.protokoll import ereignis, stoerung
 from plattform.sitzung import admin_angemeldet, bewertung_angemeldet, bewertungs_wettbewerb
 from plattform.beteiligung import (besitzer_eintragen, darf_alles, erlaubt,
                                    ist_besitzer, namen, notzugang, sichtbare_wettbewerbe,
-                                   verwaltung_angemeldet, wer_ist_angemeldet)
+                                   verwaltung_angemeldet)
 from plattform.models import Beteiligung, Lehrkraft
 from plattform.zentrale import aktiv as zentrale_aktiv, angemeldetes_konto
 from flask import session
@@ -301,7 +301,6 @@ def dashboard():
         offene=[c for c in andere if c.status() != "finished"],
         beendete=[c for c in andere if c.status() == "finished"],
         darf_alles=darf_alles(),
-        angemeldet_als=wer_ist_angemeldet(),
     )
 
 @admin_bp.route("/challenges")
