@@ -96,7 +96,7 @@ class TestAnmelden:
 
     def test_admin_steht_ohne_namen_da(self, lehrkraft):
         html = lehrkraft("admin", "k-admin", "Kim Sommer").get("/admin/dashboard").get_data(as_text=True)
-        assert "👤 Admin" in html
+        assert "</svg>Admin</span>" in html
         assert "Kim Sommer" not in html
 
     def test_schluessel_gilt_nur_einmal(self, client, mit_zentrale):
