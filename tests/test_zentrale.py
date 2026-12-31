@@ -66,6 +66,14 @@ class TestOhneZentrale:
     def test_info_meldet_nicht_aktiv(self, client):
         info = client.get("/api/info").get_json()
         assert info["zentrale"] == 1 and info["zentraleAktiv"] is False
+        assert info["app"] == "challenge-plattform" and info["anmeldung"] == {"lehrkraft": "/zentrale"}
+
+    @pytest.mark.parametrize("neu, alt, aktiv", [
+        (GEHEIMNIS, "", True), ("", GEHEIMNIS, True), (" ", GEHEIMNIS, True), ("zu-kurz", "", False), ("", "", False)])
+    def test_geheimnis_unter_neuem_oder_frueherem_namen(self, client, monkeypatch, neu, alt, aktiv):
+        monkeypatch.setenv("ZENTRALE_SCHLUESSEL", neu)
+        monkeypatch.setenv("WETTBEWERB_ZENTRALE_SCHLUESSEL", alt)
+        assert client.get("/api/info").get_json()["zentraleAktiv"] is aktiv
 
     def test_schluessel_wird_abgewiesen(self, client):
         assert ankommen(client, schluessel()).status_code == 410

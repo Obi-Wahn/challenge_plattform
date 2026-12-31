@@ -101,9 +101,13 @@ def admin_login():
 
 @auth_bp.route("/api/info")
 def api_info():
-    """Damit die Zentrale sieht, ob sie Einmal-Schlüssel schicken kann."""
+    """Damit die Zentrale sieht, ob und wohin sie Einmal-Schlüssel schicken kann.
+
+    Nur Lehrkräfte: Kinder melden sich hier selbst als Team an.
+    """
     antwort = jsonify({"app": zentrale.APP, "zentrale": zentrale.VERSION,
-                       "zentraleAktiv": zentrale.aktiv()})
+                       "zentraleAktiv": zentrale.aktiv(),
+                       "anmeldung": {"lehrkraft": "/zentrale"}})
     antwort.headers["Cache-Control"] = "no-store"
     return antwort
 

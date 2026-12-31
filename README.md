@@ -320,6 +320,7 @@ Wer damit angemeldet ist, sieht und verwaltet alle Wettbewerbe.
 melden sich die Lehrkräfte mit ihrem eigenen Konto an: In der Zentrale beim
 Coding-Wettbewerb auf **Admin-Bereich** tippen. Dafür startet die Zentrale den
 Wettbewerb mit einem Geheimnis (Umgebungsvariable
+`ZENTRALE_SCHLUESSEL`, bei einer älteren Zentrale
 `WETTBEWERB_ZENTRALE_SCHLUESSEL`, mindestens 32 Zeichen); ohne sie ist die
 Anmeldung über die Zentrale aus. Dann gilt:
 

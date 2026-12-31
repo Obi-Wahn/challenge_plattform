@@ -1,7 +1,8 @@
 """Anmeldung der Lehrkräfte über die Schulapp-Zentrale.
 
 Startet die Schulapp-Zentrale den Wettbewerb, gibt sie ihm ein Geheimnis mit
-(Umgebungsvariable WETTBEWERB_ZENTRALE_SCHLUESSEL). Öffnet eine Lehrkraft
+(Umgebungsvariable ZENTRALE_SCHLUESSEL, bei einer älteren Zentrale
+WETTBEWERB_ZENTRALE_SCHLUESSEL). Öffnet eine Lehrkraft
 dort „Admin-Bereich“, kommt sie mit einem Einmal-Schlüssel hierher:
 
     /zentrale#zentrale=<base64url(JSON)>.<base64url(HMAC-SHA256)>
@@ -29,7 +30,8 @@ import time
 
 from flask import current_app, session
 
-UMGEBUNG = "WETTBEWERB_ZENTRALE_SCHLUESSEL"
+# Zuerst der Name, der für alle Apps gilt, dann der frühere
+UMGEBUNGEN = ("ZENTRALE_SCHLUESSEL", "WETTBEWERB_ZENTRALE_SCHLUESSEL")
 APP = "challenge-plattform"
 VERSION = 1
 MIN_GEHEIMNIS = 32
@@ -43,7 +45,7 @@ def geheimnis():
     """Das Geheimnis von der Zentrale, oder "" ohne Zentrale."""
     wert = current_app.config.get("ZENTRALE_SCHLUESSEL")
     if wert is None:
-        wert = os.environ.get(UMGEBUNG, "")
+        wert = next((os.environ[n] for n in UMGEBUNGEN if os.environ.get(n, "").strip()), "")
     wert = str(wert or "").strip()
     return wert if len(wert) >= MIN_GEHEIMNIS else ""
 
