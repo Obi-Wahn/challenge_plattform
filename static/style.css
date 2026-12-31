@@ -131,13 +131,20 @@ input::placeholder, textarea::placeholder {
    Name wird gekürzt, die Rolle dahinter bleibt. */
 .konto-wer {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   min-width: 0;
   margin-left: auto;
   margin-right: 0.75rem;
   font-size: 0.9rem;
-  color: var(--bs-secondary-color);
+  color: var(--bs-navbar-color);
   white-space: pre;
+}
+
+.konto-symbol {
+  flex: none;
+  width: 1.6em;
+  height: 1.6em;
+  margin-right: 0.45em;
 }
 
 .konto-name {
